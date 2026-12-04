@@ -103,7 +103,7 @@ def format_version(major: int, minor: int, patch: int, build: int) -> str:
     return f"{major}.{minor}.{patch}+{build}"
 
 
-def bump_flavor_version(current: str, flavor: str = "qa", known_flavors: set = None, min_build: int = 0) -> str:
+def bump_flavor_version(current: str, flavor: str = "qa", known_flavors: set = None, min_build: int = 0, part: str = None) -> str:
     """Bump non-prod flavor version: increment suffix number and build.
 
     Rules:
@@ -117,6 +117,10 @@ def bump_flavor_version(current: str, flavor: str = "qa", known_flavors: set = N
 
     min_build: floor for the new build number (from git tags). New build = max(build+1, min_build+1).
 
+    part: optional 'patch'|'minor'|'major'. Bumps the base X.Y.Z (the app version) and
+    restarts the suffix counter at 1, keeping a custom suffix name (3.0.4-qa-2+79 + minor
+    → 3.1.0-qa-1+80). Without part, only the suffix counter and build change.
+
     Raises:
         VersionError: If parsing fails
     """
@@ -127,6 +131,23 @@ def bump_flavor_version(current: str, flavor: str = "qa", known_flavors: set = N
         semantic_part = parts[0]
         build = int(parts[1])
         new_build = max(build + 1, min_build + 1)
+
+        if part:
+            validate_bump_part(part)
+            base, _, suffix_full = semantic_part.partition("-")
+            major, minor, patch = (int(x) for x in base.split("."))
+            if part == "major":
+                major, minor, patch = major + 1, 0, 0
+            elif part == "minor":
+                minor, patch = minor + 1, 0
+            else:
+                patch += 1
+            name = flavor
+            if suffix_full:
+                cur_name = suffix_full.rsplit("-", 1)[0] if suffix_full.rsplit("-", 1)[-1].isdigit() else suffix_full
+                if cur_name and not (known_flavors and cur_name in known_flavors):
+                    name = cur_name  # custom suffix is preserved
+            return f"{major}.{minor}.{patch}-{name}-1+{new_build}"
 
         if "-" not in semantic_part:
             return f"{semantic_part}-{flavor}-1+{new_build}"
@@ -314,23 +335,29 @@ def resolve_version(current: str, version: str = None, bump: str = None, flavor:
             new_version = bump_version(current, bump)
         else:
             max_build = get_max_build_from_tags()
-            new_version = bump_flavor_version(current, flavor, known_flavors, min_build=max_build)
+            new_version = bump_flavor_version(current, flavor, known_flavors, min_build=max_build, part=bump)
         console.print(f"[cyan]{current}[/cyan] → [green]{new_version}[/green]")
         return new_version
 
     console.print(f"Current version: [cyan]{current}[/cyan]")
-    console.print(f"[dim]Suggested bumps:[/dim]")
+    console.print("[dim]What kind of release?[/dim]")
 
-    if flavor == "prod":
-        suggested = bump_version(current, "patch")
-    else:
-        max_build = get_max_build_from_tags()
-        suggested = bump_flavor_version(current, flavor, known_flavors, min_build=max_build)
+    max_build = 0 if flavor == "prod" else get_max_build_from_tags()
+    options = []  # (label, new_version)
+    if flavor != "prod":
+        options.append(("build only", bump_flavor_version(current, flavor, known_flavors, min_build=max_build)))
+    for part in ("patch", "minor", "major"):
+        if flavor == "prod":
+            options.append((part, bump_version(current, part)))
+        else:
+            options.append((part, bump_flavor_version(current, flavor, known_flavors, min_build=max_build, part=part)))
 
-    console.print(f"  [green]1) bump:[/green] {suggested}")
-    choice = Prompt.ask("Select 1 or enter version")
-    if choice == "1":
-        return suggested
+    for i, (label, value) in enumerate(options, 1):
+        console.print(f"  [green]{i}) {label}:[/green] {value}")
+
+    choice = Prompt.ask(f"Select 1-{len(options)} or enter version", default="1")
+    if choice.isdigit() and 1 <= int(choice) <= len(options):
+        return options[int(choice) - 1][1]
 
     validate_version_format(choice)
     return choice

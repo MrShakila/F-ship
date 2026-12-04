@@ -68,3 +68,23 @@ class TestBumpVersion:
         """Invalid bump part should raise error."""
         with pytest.raises(VersionError):
             bump_version("1.2.3+45", "invalid")
+
+
+class TestBumpFlavorVersionPart:
+    """Non-prod bumps of the base app version."""
+
+    def test_patch_bumps_base_and_resets_counter(self):
+        from fship.core.versioning import bump_flavor_version
+        assert bump_flavor_version("3.0.4-qa-2+79", "qa", {"qa"}, part="patch") == "3.0.5-qa-1+80"
+
+    def test_minor_without_suffix(self):
+        from fship.core.versioning import bump_flavor_version
+        assert bump_flavor_version("3.0.4+77", "uat", {"qa", "uat"}, part="minor") == "3.1.0-uat-1+78"
+
+    def test_major_keeps_custom_suffix(self):
+        from fship.core.versioning import bump_flavor_version
+        assert bump_flavor_version("3.0.4-claim-2+79", "qa", {"qa"}, part="major") == "4.0.0-claim-1+80"
+
+    def test_no_part_unchanged_behavior(self):
+        from fship.core.versioning import bump_flavor_version
+        assert bump_flavor_version("3.0.4-qa-1+78", "qa", {"qa"}) == "3.0.4-qa-2+79"

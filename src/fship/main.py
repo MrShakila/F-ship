@@ -21,7 +21,7 @@ console = Console()
 @app.command()
 def release(
     flavor: str = typer.Argument(
-        ..., help="Flavor to release (qa, uat, prod, or custom)"
+        None, help="Flavor to release (qa, uat, prod, or custom). Prompted if omitted."
     ),
     version: str = typer.Option(
         None,
@@ -51,6 +51,9 @@ def release(
         "--resume-from",
         help="Resume from step: version, changelog, tag, build, distribute (skips earlier steps)",
     ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Skip the confirmation prompt"
+    ),
 ):
     """Release a flavor to Firebase App Distribution.
 
@@ -62,6 +65,13 @@ def release(
         fship release qa --resume-from distribute  # Skip build, retry distribution
     """
     try:
+        if not flavor:
+            from rich.prompt import Prompt
+            names = list(load_config().flavors.keys())
+            for i, name in enumerate(names, 1):
+                console.print(f"  [green]{i})[/green] {name}")
+            pick = Prompt.ask("Flavor (number or name)", default="1")
+            flavor = names[int(pick) - 1] if pick.isdigit() and 1 <= int(pick) <= len(names) else pick
         config = load_config(flavor)
         flavor_config = get_flavor(config, flavor)
 
@@ -88,6 +98,7 @@ def release(
         resume_from=resume_from,
         parallel_builds=parallel,
         known_flavors=set(config.flavors.keys()),
+        assume_yes=yes or not sys.stdin.isatty(),
     )
 
     raise typer.Exit(0 if success else 1)

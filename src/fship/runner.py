@@ -2,6 +2,7 @@ import subprocess
 import threading
 from pathlib import Path
 from rich.console import Console
+from rich.prompt import Confirm
 from rich.table import Table
 
 from fship.core import FlavorConfig, read_version, write_version, resolve_version, read_package_version, write_package_version, resolve_package_version
@@ -105,6 +106,7 @@ def run_release(
     auto_rollback: bool = True,
     parallel_builds: bool = False,
     known_flavors: set = None,
+    assume_yes: bool = True,
 ) -> bool:
     """Orchestrate full release flow."""
 
@@ -113,6 +115,16 @@ def run_release(
     try:
         current_version = read_version()
         new_version = resolve_version(current_version, version, bump, flavor, known_flavors)
+
+        if not assume_yes and not resume_from:
+            console.print(
+                f"\n[bold]Plan:[/bold] {flavor}  [cyan]{current_version}[/cyan] → [green]{new_version}[/green]"
+                f"  build={'no' if skip_build else 'yes'}  distribute={'no' if skip_distribute else 'yes'}"
+                f"  push={'no' if no_push else 'yes'}"
+            )
+            if not Confirm.ask("Proceed?", default=True):
+                console.print("[yellow]Cancelled.[/yellow]")
+                return False
 
         # shared state: build step writes ipa_built, distribute step reads it
         build_state = {"ipa_built": False}
