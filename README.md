@@ -340,6 +340,7 @@ fship release qa
 |---|---|
 | `fship release <flavor>` | Full release: version bump → changelog → tag → build → distribute |
 | `fship publish` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
+| `fship gen` | Run `dart run build_runner build --delete-conflicting-outputs` only (`--watch`, `--no-delete`) |
 | `fship multi-release <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
 | `fship status [flavor]` | Show current version, last release tag, and pending commit count |
 | `fship pre-check <flavor>` | Pre-flight checks: Flutter SDK, Firebase CLI, credentials, APK path |
@@ -358,6 +359,7 @@ fship release qa
 | `--skip-build` | Skip Flutter build step (useful for testing config) |
 | `--skip-distribute` | Skip Firebase distribution (dry-run mode) |
 | `--no-push` | Commit and tag locally — don't push to remote |
+| `--yes, -y` | Skip the confirmation prompt |
 | `--resume-from STEP` | Retry from a specific step after failure (see steps below) |
 
 **Resume steps** (in order): `version` → `changelog` → `notes` → `tag` → `build` → `distribute`

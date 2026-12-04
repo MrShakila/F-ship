@@ -104,6 +104,25 @@ def release(
     raise typer.Exit(0 if success else 1)
 
 
+@app.command("gen")
+def gen(
+    watch: bool = typer.Option(
+        False, "--watch", "-w", help="Keep running and regenerate on file changes"
+    ),
+    no_delete: bool = typer.Option(
+        False, "--no-delete", help="Do not pass --delete-conflicting-outputs"
+    ),
+):
+    """Run Dart code generation only (dart run build_runner build)."""
+    from fship.operations.builder import run_build_runner
+
+    try:
+        run_build_runner(watch=watch, delete_conflicting=not no_delete)
+    except FshipError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+
+
 @app.command()
 def status(
     flavor: str = typer.Argument(None, help="Flavor to check (optional)"),

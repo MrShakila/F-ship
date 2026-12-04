@@ -1,6 +1,6 @@
 """External operation modules: building, distribution, changelog."""
 
-from .builder import build_apk, find_built_apk
+from .builder import build_apk, find_built_apk, run_build_runner
 from .distributor import distribute_to_firebase
 from .changelog import (
     get_previous_tag,
@@ -13,6 +13,7 @@ from .changelog import (
 __all__ = [
     "build_apk",
     "find_built_apk",
+    "run_build_runner",
     "distribute_to_firebase",
     "get_previous_tag",
     "generate_changelog",

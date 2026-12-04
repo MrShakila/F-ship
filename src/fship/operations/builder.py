@@ -10,6 +10,28 @@ from fship.validation import validate_path_within_project
 console = Console()
 
 
+def run_build_runner(watch: bool = False, delete_conflicting: bool = True) -> bool:
+    """Run code generation: dart run build_runner build|watch [--delete-conflicting-outputs].
+
+    Raises:
+        BuildError: If dart is missing or code generation fails
+    """
+    cmd = ["dart", "run", "build_runner", "watch" if watch else "build"]
+    if delete_conflicting:
+        cmd.append("--delete-conflicting-outputs")
+    try:
+        console.print(f"[dim]$ {' '.join(cmd)}[/dim]")
+        result = subprocess.run(cmd, check=False)
+    except FileNotFoundError as e:
+        raise BuildError("Dart not found. Install Flutter SDK or add to PATH.") from e
+
+    if result.returncode != 0:
+        raise BuildError("build_runner failed")
+
+    console.print("[green]✓[/green] Code generation complete")
+    return True
+
+
 def build_apk(flavor: str, entrypoint: str) -> tuple[bool, str]:
     """Build Flutter APK for flavor.
 
