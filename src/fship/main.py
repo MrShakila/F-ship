@@ -159,22 +159,6 @@ def generate(ctx: typer.Context):
     _run_getx("generate", list(ctx.args))
 
 
-@app.command("arch")
-def arch(
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the overwrite confirmation"),
-):
-    """Generate the GetX CLI project structure (choose Clean). Overwrites lib/."""
-    from rich.prompt import Confirm
-
-    if not yes and sys.stdin.isatty():
-        console.print("[yellow]This runs `get init` and overwrites everything in lib/.[/yellow]")
-        console.print("[dim]Choose the CLEAN structure when asked, then use: fship create screen:<name>[/dim]")
-        if not Confirm.ask("Continue?", default=False):
-            console.print("[yellow]Cancelled.[/yellow]")
-            raise typer.Exit(1)
-    _run_getx("init", [])
-
-
 @app.command("sort", **_PASSTHROUGH)
 def sort(ctx: typer.Context):
     """Sort imports and format Dart files (GetX CLI sort)."""
@@ -383,9 +367,29 @@ def publish(
 
 
 @app.command()
-def init(interactive: bool = typer.Option(True, "--interactive/--no-interactive", help="Interactive setup with Firebase app ID guide")):
-    """Initialize fship config and setup Firebase app IDs."""
+def init(
+    interactive: bool = typer.Option(True, "--interactive/--no-interactive", help="Interactive setup with Firebase app ID guide"),
+    name: str = typer.Option(None, "--name", help="New project name (snake_case); only used outside a Flutter project"),
+    org: str = typer.Option(None, "--org", help="New project organization, e.g. com.example"),
+):
+    """Initialize fship. In a Flutter project: config and Firebase setup. Elsewhere: create a new GetX clean architecture project."""
     from rich.prompt import Prompt
+
+    if not Path("pubspec.yaml").exists():
+        from fship.operations.project import create_project
+
+        console.rule("[bold cyan]fship New Project[/bold cyan]")
+        console.print("[dim]No pubspec.yaml here, creating a new Flutter project (GetX + clean architecture).[/dim]\n")
+        name = name or Prompt.ask("Project name (snake_case)")
+        org = org or Prompt.ask("Organization", default="com.example")
+        try:
+            project = create_project(name, org)
+        except FshipError as e:
+            console.print(f"[red]Error: {e}[/red]")
+            raise typer.Exit(1)
+        console.print(f"\n[bold green]✓ Project created:[/bold green] {project}")
+        console.print(f"[dim]Next:[/dim] cd {project.name} && fship init   [dim]# configure flavors and Firebase[/dim]")
+        return
 
     CONFIG_DIR.mkdir(exist_ok=True)
 
