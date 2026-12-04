@@ -104,6 +104,83 @@ def release(
     raise typer.Exit(0 if success else 1)
 
 
+_PASSTHROUGH = {
+    "context_settings": {
+        "allow_extra_args": True,
+        "ignore_unknown_options": True,
+        "help_option_names": [],
+    }
+}
+
+
+def _run_getx(subcommand: str, args: list[str]) -> None:
+    from fship.operations.getx import run_get
+
+    try:
+        code = run_get([subcommand, *args])
+    except FshipError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+    raise typer.Exit(code)
+
+
+@app.command("create", **_PASSTHROUGH)
+def create(ctx: typer.Context):
+    """Clean architecture scaffolding. Usage: fship create <kind> <name> [--force].
+
+    Kinds: feature (all layers), view, controller, binding, usecase, repository, model.
+    Output goes to lib/features/<name>/{data,domain,presentation}.
+    Anything else (e.g. page:home, screen:home) is passed to GetX CLI.
+    """
+    from fship.operations.clean_arch import KINDS, create_clean, read_package_name, route_hint
+    from pathlib import Path
+
+    args = list(ctx.args)
+    force = "--force" in args
+    args = [a for a in args if a != "--force"]
+
+    if len(args) != 2 or args[0] not in KINDS:
+        _run_getx("create", args)  # exits
+
+    kind, name = args
+    try:
+        written = create_clean(kind, name, force=force)
+        if kind in ("feature", "view", "binding") and written:
+            console.print("\n[dim]Register the route:[/dim]")
+            console.print(route_hint(name, read_package_name(Path.cwd())))
+    except FshipError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("generate", **_PASSTHROUGH)
+def generate(ctx: typer.Context):
+    """GetX CLI generators: fship generate locales assets/locales, fship generate model on x with y.json."""
+    _run_getx("generate", list(ctx.args))
+
+
+@app.command("arch")
+def arch(
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the overwrite confirmation"),
+):
+    """Generate the GetX CLI project structure (choose Clean). Overwrites lib/."""
+    from rich.prompt import Confirm
+
+    if not yes and sys.stdin.isatty():
+        console.print("[yellow]This runs `get init` and overwrites everything in lib/.[/yellow]")
+        console.print("[dim]Choose the CLEAN structure when asked, then use: fship create screen:<name>[/dim]")
+        if not Confirm.ask("Continue?", default=False):
+            console.print("[yellow]Cancelled.[/yellow]")
+            raise typer.Exit(1)
+    _run_getx("init", [])
+
+
+@app.command("sort", **_PASSTHROUGH)
+def sort(ctx: typer.Context):
+    """Sort imports and format Dart files (GetX CLI sort)."""
+    _run_getx("sort", list(ctx.args))
+
+
 @app.command("gen")
 def gen(
     watch: bool = typer.Option(

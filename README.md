@@ -340,6 +340,10 @@ fship release qa
 |---|---|
 | `fship release <flavor>` | Full release: version bump → changelog → tag → build → distribute |
 | `fship publish` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
+| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`. `--force` overwrites. Other forms like `page:home` go to GetX CLI |
+| `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
+| `fship arch` | Generate the GetX CLI project structure (pick **Clean**). Overwrites `lib/` |
+| `fship sort` | Sort imports and format Dart files (GetX CLI) |
 | `fship gen` | Run `dart run build_runner build --delete-conflicting-outputs` only (`--watch`, `--no-delete`) |
 | `fship multi-release <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
 | `fship status [flavor]` | Show current version, last release tag, and pending commit count |

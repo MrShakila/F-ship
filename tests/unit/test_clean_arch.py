@@ -1,0 +1,46 @@
+"""Unit tests for clean architecture scaffolding."""
+
+import pytest
+
+from fship.errors import ValidationError
+from fship.operations.clean_arch import create_clean, pascal, validate_name
+
+
+def _project(tmp_path):
+    (tmp_path / "pubspec.yaml").write_text("name: demo_app\n")
+    return tmp_path
+
+
+def test_pascal():
+    assert pascal("user_profile") == "UserProfile"
+
+
+@pytest.mark.parametrize("bad", ["../x", "Home", "a b", "1x", ""])
+def test_invalid_names(bad):
+    with pytest.raises(ValidationError):
+        validate_name(bad)
+
+
+def test_feature_writes_all_layers(tmp_path):
+    root = _project(tmp_path)
+    written = create_clean("feature", "home", root=root)
+    assert len(written) == 8
+    base = root / "lib/features/home"
+    assert (base / "domain/usecases/get_home_usecase.dart").exists()
+    assert (base / "data/repositories/home_repository_impl.dart").exists()
+    assert (base / "presentation/views/home_view.dart").exists()
+
+
+def test_view_only_and_no_overwrite(tmp_path):
+    root = _project(tmp_path)
+    assert len(create_clean("view", "home", root=root)) == 1
+    view = root / "lib/features/home/presentation/views/home_view.dart"
+    view.write_text("custom")
+    assert create_clean("view", "home", root=root) == []
+    assert view.read_text() == "custom"
+    assert len(create_clean("view", "home", force=True, root=root)) == 1
+
+
+def test_unknown_kind(tmp_path):
+    with pytest.raises(ValidationError):
+        create_clean("nope", "home", root=_project(tmp_path))
