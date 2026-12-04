@@ -371,6 +371,7 @@ def init(
     interactive: bool = typer.Option(True, "--interactive/--no-interactive", help="Interactive setup with Firebase app ID guide"),
     name: str = typer.Option(None, "--name", help="New project name (snake_case); only used outside a Flutter project"),
     org: str = typer.Option(None, "--org", help="New project organization, e.g. com.example"),
+    flavors: str = typer.Option(None, "--flavors", help="New project flavors, comma-separated (prompted if omitted)"),
 ):
     """Initialize fship. In a Flutter project: config and Firebase setup. Elsewhere: create a new GetX clean architecture project."""
     from rich.prompt import Prompt
@@ -382,13 +383,25 @@ def init(
         console.print("[dim]No pubspec.yaml here, creating a new Flutter project (GetX + clean architecture).[/dim]\n")
         name = name or Prompt.ask("Project name (snake_case)")
         org = org or Prompt.ask("Organization", default="com.example")
+        flavors_raw = flavors if flavors is not None else Prompt.ask(
+            "Flavors (comma-separated, empty for none)", default="qa,uat,prod"
+        )
         try:
+            from fship.operations.project import parse_flavors, setup_flavors
+
+            flavor_list = parse_flavors(flavors_raw) if flavors_raw.strip() else []
             project = create_project(name, org)
+            if flavor_list:
+                console.print("\n[bold blue]→[/bold blue] Flavors")
+                setup_flavors(project, flavor_list)
         except FshipError as e:
             console.print(f"[red]Error: {e}[/red]")
             raise typer.Exit(1)
         console.print(f"\n[bold green]✓ Project created:[/bold green] {project}")
-        console.print(f"[dim]Next:[/dim] cd {project.name} && fship init   [dim]# configure flavors and Firebase[/dim]")
+        if flavor_list:
+            console.print(f"[dim]Next:[/dim] cd {project.name}, add .env.<flavor> with APPIDANDROID and APPIDIOS, then [cyan]fship release <flavor>[/cyan]")
+        else:
+            console.print(f"[dim]Next:[/dim] cd {project.name} && fship init   [dim]# configure flavors and Firebase[/dim]")
         return
 
     CONFIG_DIR.mkdir(exist_ok=True)
@@ -458,6 +471,14 @@ def init(
 
     save_config(config)
     console.print(f"\n[green]✓[/green] Config saved to {CONFIG_FILE}")
+
+    if interactive and config["flavors"]:
+        from rich.prompt import Confirm
+
+        if Confirm.ask("Generate lib/main_<flavor>.dart entrypoints and Android productFlavors?", default=False):
+            from fship.operations.project import setup_flavors
+
+            setup_flavors(Path.cwd(), list(config["flavors"]), write_config=False)
 
 
 def _print_firebase_setup_guide(config: dict) -> None:

@@ -84,3 +84,109 @@ def create_project(name: str, org: str, parent: Path = None) -> Path:
     (project / "test" / "widget_test.dart").write_text(WIDGET_TEST.replace("%PKG%", name))
     console.print("[green]✓[/green] lib/main.dart and test/widget_test.dart wired to HomeView")
     return project
+
+
+GRADLE_KTS_FLAVORS = """    flavorDimensions += "default"
+    productFlavors {
+%BODY%    }
+
+"""
+GRADLE_GROOVY_FLAVORS = """    flavorDimensions "default"
+    productFlavors {
+%BODY%    }
+
+"""
+
+
+def _gradle_body(flavors: list[str], kts: bool) -> str:
+    out = ""
+    for f in flavors:
+        suffix = "" if f == "prod" else f".{f}"
+        if kts:
+            out += f'        create("{f}") {{\n            dimension = "default"\n'
+            if suffix:
+                out += f'            applicationIdSuffix = "{suffix}"\n'
+        else:
+            out += f'        {f} {{\n            dimension "default"\n'
+            if suffix:
+                out += f'            applicationIdSuffix "{suffix}"\n'
+        out += "        }\n"
+    return out
+
+
+def patch_android_flavors(root: Path, flavors: list[str]) -> bool:
+    """Add productFlavors to android/app/build.gradle(.kts). Returns True if patched."""
+    for filename, kts in (("build.gradle.kts", True), ("build.gradle", False)):
+        gradle = root / "android" / "app" / filename
+        if gradle.exists():
+            break
+    else:
+        console.print("[yellow]⚠ android/app/build.gradle(.kts) not found, skipped Android flavors[/yellow]")
+        return False
+
+    text = gradle.read_text()
+    if "productFlavors" in text:
+        console.print(f"[yellow]⚠ {gradle.relative_to(root)} already has productFlavors, skipped[/yellow]")
+        return False
+    if "    buildTypes {" not in text:
+        console.print(f"[yellow]⚠ Could not find buildTypes in {gradle.relative_to(root)}, add flavors manually[/yellow]")
+        return False
+
+    template = GRADLE_KTS_FLAVORS if kts else GRADLE_GROOVY_FLAVORS
+    block = template.replace("%BODY%", _gradle_body(flavors, kts))
+    gradle.write_text(text.replace("    buildTypes {", block + "    buildTypes {", 1))
+    console.print(f"[green]✓[/green] {gradle.relative_to(root)}: flavors {', '.join(flavors)}")
+    return True
+
+
+def write_entrypoints(root: Path, flavors: list[str]) -> None:
+    for f in flavors:
+        path = root / "lib" / f"main_{f}.dart"
+        if path.exists():
+            console.print(f"[yellow]⚠ skipped (exists):[/yellow] lib/main_{f}.dart")
+            continue
+        path.write_text("import 'main.dart' as app;\n\nvoid main() => app.main();\n")
+        console.print(f"[green]✓[/green] lib/main_{f}.dart")
+
+
+def flavor_config(flavors: list[str]) -> dict:
+    return {
+        "flavors": {
+            f: {
+                "firebase_app_id_env_android": "APPIDANDROID",
+                "firebase_app_id_env_ios": "APPIDIOS",
+                "entrypoint": f"lib/main_{f}.dart",
+                "apk_path": f"build/app/outputs/flutter-apk/app-{f}-release.apk",
+                "ipa_path": f"build/ios/ipa/fship-{f}-release.ipa",
+                "groups": "testers",
+            }
+            for f in flavors
+        }
+    }
+
+
+def parse_flavors(raw: str) -> list[str]:
+    flavors = [f.strip() for f in raw.split(",") if f.strip()]
+    if not flavors:
+        raise ValidationError("At least one flavor is required")
+    for f in flavors:
+        validate_name(f)
+    return list(dict.fromkeys(flavors))
+
+
+def setup_flavors(root: Path, flavors: list[str], write_config: bool = True) -> None:
+    """Entrypoints, Android productFlavors and .config/fship.json for the flavors."""
+    import json
+
+    write_entrypoints(root, flavors)
+    patch_android_flavors(root, flavors)
+    if write_config:
+        cfg_dir = root / ".config"
+        cfg_file = cfg_dir / "fship.json"
+        if cfg_file.exists():
+            console.print(f"[yellow]⚠ {cfg_file.relative_to(root)} exists, left unchanged[/yellow]")
+        else:
+            cfg_dir.mkdir(exist_ok=True)
+            cfg_file.write_text(json.dumps(flavor_config(flavors), indent=2))
+            console.print(f"[green]✓[/green] {cfg_file.relative_to(root)}")
+    console.print("[dim]iOS: add matching schemes/configurations in Xcode (not automated).[/dim]")
