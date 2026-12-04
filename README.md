@@ -358,7 +358,7 @@ fship release qa
 | `fship multi <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
 | `fship status [flavor]` | Show current version, last release tag, and pending commit count |
 | `fship check <flavor>` | Pre-flight checks: Flutter SDK, Firebase CLI, credentials, APK path |
-| `fship init` | In a Flutter project: configure flavors and Firebase app IDs. Elsewhere: create a new project with GetX, a clean architecture `home` feature and flavors (`--name`, `--org`, `--flavors`) |
+| `fship init` | In a Flutter project: configure flavors and Firebase app IDs. Elsewhere: create a new project with GetX, a clean architecture `home` feature and flavors (`--name`, `--org`, `--flavors`). Ends with optional extra setup prompts: `env`, `sync`, `splash`, `title` (skipped when not interactive) |
 | `fship flavor <list>` | Add flavors to the current project: `lib/main_<flavor>.dart`, Android `productFlavors`, `.config/fship.json`. iOS schemes are manual |
 | `fship validate` | Check tools (flutter, firebase, git), config schema, and env vars |
 | `fship help` | Full help with all commands, options, and examples |

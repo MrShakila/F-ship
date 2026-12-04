@@ -512,6 +512,43 @@ def publish(
     raise typer.Exit(0 if success else 1)
 
 
+def _extra_setup(root: Path) -> None:
+    """Offer the optional project setup commands (env, sync, splash, title). Each defaults to no."""
+    from rich.prompt import Confirm, Prompt
+
+    console.print("\n[bold]Extra setup[/bold] [dim](each step is optional)[/dim]")
+
+    def run(label: str, fn, *args) -> None:
+        try:
+            fn(*args)
+        except FshipError as e:
+            console.print(f"[yellow]⚠ {label} skipped: {e}[/yellow]")
+
+    if (root / ".env.example").exists() and Confirm.ask("Generate Dart env classes from .env.example? (fship env)", default=False):
+        from fship.operations.envs import generate_envs
+
+        run("env", lambda: generate_envs(root, _package_name(root)))
+
+    if Confirm.ask("Bind Firebase for dev/qa/uat/prod and fill .env files? (fship sync)", default=False):
+        from fship.operations.firebase import bind_firebase
+
+        run("sync", bind_firebase, root)
+
+    if (root / "assets" / "images" / "app_icon.png").exists() and Confirm.ask(
+        "Create the Android 12 splash icon? (fship splash)", default=False
+    ):
+        from fship.operations.assets import create_splash_icon
+
+        run("splash", create_splash_icon, root)
+
+    if (root / "android" / "app" / "build.gradle").exists() and Confirm.ask(
+        "Set the Android flavor app names? (fship title)", default=False
+    ):
+        from fship.operations.appname import update_flavor_names
+
+        run("title", update_flavor_names, Prompt.ask("App display name"), root)
+
+
 @app.command()
 def init(
     interactive: bool = typer.Option(True, "--interactive/--no-interactive", help="Interactive setup with Firebase app ID guide"),
@@ -543,6 +580,8 @@ def init(
         except FshipError as e:
             console.print(f"[red]Error: {e}[/red]")
             raise typer.Exit(1)
+        if sys.stdin.isatty():
+            _extra_setup(project)
         console.print(f"\n[bold green]✓ Project created:[/bold green] {project}")
         if flavor_list:
             console.print(f"[dim]Next:[/dim] cd {project.name}, add .env.<flavor> with APPIDANDROID and APPIDIOS, then [cyan]fship release <flavor>[/cyan]")
@@ -625,6 +664,9 @@ def init(
             from fship.operations.project import setup_flavors
 
             setup_flavors(Path.cwd(), list(config["flavors"]), write_config=False)
+
+    if interactive:
+        _extra_setup(Path.cwd())
 
 
 def _print_firebase_setup_guide(config: dict) -> None:
