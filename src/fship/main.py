@@ -165,85 +165,133 @@ def sort(ctx: typer.Context):
     _run_getx("sort", list(ctx.args))
 
 
-def _run_bundled(command: str, args: list[str]) -> None:
-    from fship.operations.scripts import run_script
+def _require_project() -> Path:
+    root = Path.cwd()
+    if not (root / "pubspec.yaml").exists():
+        console.print("[red]Error: pubspec.yaml not found. Run from the Flutter project root.[/red]")
+        raise typer.Exit(1)
+    return root
 
+
+def _package_name(root: Path) -> str:
+    from fship.operations.clean_arch import read_package_name
+
+    return read_package_name(root)
+
+
+def _guard(fn, *args, **kwargs):
+    """Run fn, turning FshipError into a clean error exit."""
     try:
-        code = run_script(command, args)
+        return fn(*args, **kwargs)
     except FshipError as e:
         console.print(f"[red]Error: {e}[/red]")
         raise typer.Exit(1)
-    raise typer.Exit(code)
 
 
-@app.command("api", **_PASSTHROUGH)
-def api_cmd(ctx: typer.Context):
+@app.command("api")
+def api_cmd():
     """Scaffold a new API endpoint: model, provider, client, interface, cancel token (interactive)."""
-    _run_bundled("api", list(ctx.args))
+    from rich.prompt import Prompt
+    from fship.operations.api_scaffold import create_api
+
+    root = _require_project()
+    console.rule("[bold]Auto API Creator[/bold]")
+    method = Prompt.ask("Method name (e.g. getUserDetails)").strip()
+    http = Prompt.ask("HTTP method", choices=["get", "post", "put", "delete"], default="get")
+    url = Prompt.ask("Endpoint URL (e.g. /api/user)").strip()
+    model = Prompt.ask("Return model (e.g. BaseModel, AppUserModel)").strip()
+    if not (method and url and model):
+        console.print("[red]Method name, URL and return model are required.[/red]")
+        raise typer.Exit(1)
+    if not (method.isidentifier() and model.isidentifier()):
+        console.print("[red]Method name and model must be valid Dart identifiers.[/red]")
+        raise typer.Exit(1)
+    _guard(create_api, method, http, url, model, _package_name(root), root)
+    console.print("[dim]Run `fship fix` if you need generated files.[/dim]")
 
 
-@app.command("envs", **_PASSTHROUGH)
-def envs_cmd(ctx: typer.Context):
+@app.command("envs")
+def envs_cmd():
     """Generate Dart env classes (dev, qa, uat, prod) from .env.example."""
-    _run_bundled("envs", list(ctx.args))
+    from fship.operations.envs import generate_envs
+
+    root = _require_project()
+    _guard(generate_envs, root, _package_name(root))
 
 
-@app.command("firebase", **_PASSTHROUGH)
-def firebase_cmd(ctx: typer.Context):
+@app.command("firebase")
+def firebase_cmd():
     """Run flutterfire for sandbox (dev, qa, uat) and live (prod), then write keys into .env files."""
-    _run_bundled("firebase", list(ctx.args))
+    from fship.operations.firebase import bind_firebase
+
+    _guard(bind_firebase, _require_project())
 
 
-@app.command("firebase-env", **_PASSTHROUGH)
-def firebase_env_cmd(ctx: typer.Context):
-    """Extract Firebase keys: fship keys <options.dart> <.env file> [more .env files]."""
-    _run_bundled("firebase-env", list(ctx.args))
+@app.command("firebase-env")
+def firebase_env_cmd(
+    source: str = typer.Argument(..., help="Generated firebase options .dart file"),
+    targets: list[str] = typer.Argument(..., help=".env file(s) to update"),
+):
+    """Extract Firebase keys from an options file into .env files."""
+    from fship.operations.envs import extract_firebase_env
+
+    _guard(extract_firebase_env, Path(source), [Path(t) for t in targets])
 
 
-@app.command("regen", **_PASSTHROUGH)
-def regen_cmd(ctx: typer.Context):
-    """Run build_runner and dart fix --apply (freezed, json, envied)."""
-    _run_bundled("regen", list(ctx.args))
+@app.command("app-name")
+def app_name_cmd(name: str = typer.Argument(..., help="App display name")):
+    """Update Android flavor app names (build.gradle and manifest label)."""
+    from fship.operations.appname import update_flavor_names
+
+    _guard(update_flavor_names, name, _require_project())
 
 
-@app.command("rename", **_PASSTHROUGH)
-def rename_cmd(ctx: typer.Context):
+@app.command("rename")
+def rename_cmd():
     """Change app display name, bundle ID and Dart package name across platforms (interactive)."""
-    _run_bundled("rename", list(ctx.args))
+    from fship.operations.appname import rename_project
+
+    _guard(rename_project, _require_project())
 
 
-@app.command("app-name", **_PASSTHROUGH)
-def app_name_cmd(ctx: typer.Context):
-    """Update Android flavor app names: fship title "My App"."""
-    _run_bundled("app-name", list(ctx.args))
+@app.command("splash")
+def splash_cmd():
+    """Build assets/images/app_icon_splash.png from app_icon.png (needs Pillow)."""
+    from fship.operations.assets import create_splash_icon
+
+    _guard(create_splash_icon, _require_project())
 
 
-@app.command("splash", **_PASSTHROUGH)
-def splash_cmd(ctx: typer.Context):
-    """Build assets/images/app_icon_splash.png from app_icon.png (needs the image package)."""
-    _run_bundled("splash", list(ctx.args))
+@app.command("api-log")
+def api_log_cmd(
+    flavor: str = typer.Argument("dev", help="dev, qa or uat"),
+    platform: str = typer.Argument("android", help="android or ios"),
+    clear: bool = typer.Option(False, "--clear", help="Empty the log on the device after copying"),
+):
+    """Pull api_log.txt from a device or simulator into logs/ and split it per API."""
+    from fship.operations.apilog import pull_api_log
+
+    _guard(pull_api_log, flavor, platform, clear, _require_project())
 
 
-@app.command("api-log", **_PASSTHROUGH)
-def api_log_cmd(ctx: typer.Context):
-    """Pull api_log.txt from a device: fship pull [dev|qa|uat] [android|ios] [--clear]."""
-    _run_bundled("api-log", list(ctx.args))
+@app.command("fix")
+def fix_cmd(
+    watch: bool = typer.Option(False, "--watch", "-w", help="Run build_runner in watch mode only"),
+):
+    """Code generation: build_runner, then dart fix --apply."""
+    from fship.operations.builder import run_build_runner
 
-
-@app.command("fix", **_PASSTHROUGH)
-def fix_cmd(ctx: typer.Context):
-    """Code generation: build_runner then dart fix --apply. Use --watch for build_runner watch mode."""
-    args = list(ctx.args)
-    if "--watch" in args or "-w" in args:
-        from fship.operations.builder import run_build_runner
-
-        try:
-            run_build_runner(watch=True)
-        except FshipError as e:
-            console.print(f"[red]Error: {e}[/red]")
-            raise typer.Exit(1)
+    _require_project()
+    _guard(run_build_runner, watch=watch)
+    if watch:
         return
-    _run_bundled("regen", args)
+    console.print("\n[bold blue]→[/bold blue] dart fix --apply")
+    try:
+        code = subprocess.run(["dart", "fix", "--apply"], check=False).returncode
+    except FileNotFoundError:
+        console.print("[red]Error: Dart not found. Install Flutter SDK or add to PATH.[/red]")
+        raise typer.Exit(1)
+    raise typer.Exit(code)
 
 
 @app.command("flavors")
@@ -817,7 +865,7 @@ SHORT_NAMES = {
     "pull": "api-log",
     "title": "app-name",
 }
-HIDDEN_ONLY = ["gen", "regen"]  # replaced by `fix`
+HIDDEN_ONLY = ["gen"]  # replaced by `fix`
 
 
 def _register_short_names() -> None:

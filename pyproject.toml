@@ -27,6 +27,9 @@ dependencies = [
     "ruamel.yaml>=0.18",
 ]
 
+[project.optional-dependencies]
+images = ["Pillow>=10"]
+
 [project.urls]
 Homepage = "https://github.com/MrShakila/F-ship"
 Repository = "https://github.com/MrShakila/F-ship"

@@ -336,7 +336,7 @@ fship release qa
 
 ### Commands
 
-**Names:** each task has one short name. The original long names (`release`, `multi-release`, `publish`, `pre-check`, `flavors`, `create`, `firebase`, `firebase-env`, `envs`, `api-log`, `app-name`, `gen`, `regen`) still work.
+**Names:** each task has one short name. The original long names (`release`, `multi-release`, `publish`, `pre-check`, `flavors`, `create`, `firebase`, `firebase-env`, `envs`, `api-log`, `app-name`, `gen`) still work.
 
 | Command | Description |
 |---|---|
@@ -353,7 +353,7 @@ fship release qa
 | `fship fix` | `build_runner build` then `dart fix --apply` (`--watch` runs build_runner in watch mode) |
 | `fship rename` | Change app display name, bundle ID and Dart package name (interactive) |
 | `fship title "<name>"` | Update Android flavor app names in `build.gradle` and the manifest label |
-| `fship splash` | Build `assets/images/app_icon_splash.png` from `app_icon.png` (project needs the `image` package) |
+| `fship splash` | Build `assets/images/app_icon_splash.png` from `app_icon.png` (needs Pillow: `pipx inject fship Pillow`) |
 | `fship pull [flavor] [android\|ios] [--clear]` | Pull `api_log.txt` from a device or simulator into `logs/` |
 | `fship multi <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
 | `fship status [flavor]` | Show current version, last release tag, and pending commit count |
