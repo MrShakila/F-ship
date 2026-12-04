@@ -336,19 +336,30 @@ fship release qa
 
 ### Commands
 
+**Names:** each task has one short name. The original long names (`release`, `multi-release`, `publish`, `pre-check`, `flavors`, `create`, `firebase`, `firebase-env`, `envs`, `api-log`, `app-name`, `gen`, `regen`) still work.
+
 | Command | Description |
 |---|---|
-| `fship release <flavor>` | Full release: version bump → changelog → tag → build → distribute |
-| `fship publish` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
-| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`. `--force` overwrites. Other forms like `page:home` go to GetX CLI |
+| `fship ship <flavor>` | Full release: version bump → changelog → tag → build → distribute |
+| `fship pub` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
+| `fship make <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`. `--force` overwrites. Other forms like `page:home` go to GetX CLI |
 | `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
 | `fship arch` | Generate the GetX CLI project structure (pick **Clean**). Overwrites `lib/` |
 | `fship sort` | Sort imports and format Dart files (GetX CLI) |
-| `fship gen` | Run `dart run build_runner build --delete-conflicting-outputs` only (`--watch`, `--no-delete`) |
-| `fship multi-release <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
+| `fship api` | Scaffold an API endpoint: model, provider, client, interface, cancel token (interactive) |
+| `fship env` | Generate Dart env classes (dev, qa, uat, prod) from `.env.example` |
+| `fship sync` | `flutterfire configure` for sandbox and live, then write keys to `.env.*` files |
+| `fship keys <options.dart> <.env...>` | Extract Firebase keys from a generated options file into `.env` files |
+| `fship fix` | `build_runner build` then `dart fix --apply` (`--watch` runs build_runner in watch mode) |
+| `fship rename` | Change app display name, bundle ID and Dart package name (interactive) |
+| `fship title "<name>"` | Update Android flavor app names in `build.gradle` and the manifest label |
+| `fship splash` | Build `assets/images/app_icon_splash.png` from `app_icon.png` (project needs the `image` package) |
+| `fship pull [flavor] [android\|ios] [--clear]` | Pull `api_log.txt` from a device or simulator into `logs/` |
+| `fship multi <flavors>` | Release multiple flavors in sequence (e.g., `qa,uat`) |
 | `fship status [flavor]` | Show current version, last release tag, and pending commit count |
-| `fship pre-check <flavor>` | Pre-flight checks: Flutter SDK, Firebase CLI, credentials, APK path |
-| `fship init` | Interactive setup guide — configure flavors and Firebase app IDs |
+| `fship check <flavor>` | Pre-flight checks: Flutter SDK, Firebase CLI, credentials, APK path |
+| `fship init` | In a Flutter project: configure flavors and Firebase app IDs. Elsewhere: create a new project with GetX, a clean architecture `home` feature and flavors (`--name`, `--org`, `--flavors`) |
+| `fship flavor <list>` | Add flavors to the current project: `lib/main_<flavor>.dart`, Android `productFlavors`, `.config/fship.json`. iOS schemes are manual |
 | `fship validate` | Check tools (flutter, firebase, git), config schema, and env vars |
 | `fship help` | Full help with all commands, options, and examples |
 | `fship version` | Show installed fship version |

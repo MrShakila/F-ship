@@ -58,11 +58,11 @@ def release(
     """Release a flavor to Firebase App Distribution.
 
     Examples:
-        fship release qa                    # Interactive version prompt
-        fship release qa --version 1.2.4+46  # Exact version
-        fship release qa --bump patch       # Auto-bump patch version
-        fship release qa --resume-from build   # Skip version/tag, retry from build
-        fship release qa --resume-from distribute  # Skip build, retry distribution
+        fship ship qa                    # Interactive version prompt
+        fship ship qa --version 1.2.4+46  # Exact version
+        fship ship qa --bump patch       # Auto-bump patch version
+        fship ship qa --resume-from build   # Skip version/tag, retry from build
+        fship ship qa --resume-from distribute  # Skip build, retry distribution
     """
     try:
         if not flavor:
@@ -126,7 +126,7 @@ def _run_getx(subcommand: str, args: list[str]) -> None:
 
 @app.command("create", **_PASSTHROUGH)
 def create(ctx: typer.Context):
-    """Clean architecture scaffolding. Usage: fship create <kind> <name> [--force].
+    """Clean architecture scaffolding. Usage: fship make <kind> <name> [--force].
 
     Kinds: feature (all layers), view, controller, binding, usecase, repository, model.
     Output goes to lib/features/<name>/{data,domain,presentation}.
@@ -163,6 +163,104 @@ def generate(ctx: typer.Context):
 def sort(ctx: typer.Context):
     """Sort imports and format Dart files (GetX CLI sort)."""
     _run_getx("sort", list(ctx.args))
+
+
+def _run_bundled(command: str, args: list[str]) -> None:
+    from fship.operations.scripts import run_script
+
+    try:
+        code = run_script(command, args)
+    except FshipError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+    raise typer.Exit(code)
+
+
+@app.command("api", **_PASSTHROUGH)
+def api_cmd(ctx: typer.Context):
+    """Scaffold a new API endpoint: model, provider, client, interface, cancel token (interactive)."""
+    _run_bundled("api", list(ctx.args))
+
+
+@app.command("envs", **_PASSTHROUGH)
+def envs_cmd(ctx: typer.Context):
+    """Generate Dart env classes (dev, qa, uat, prod) from .env.example."""
+    _run_bundled("envs", list(ctx.args))
+
+
+@app.command("firebase", **_PASSTHROUGH)
+def firebase_cmd(ctx: typer.Context):
+    """Run flutterfire for sandbox (dev, qa, uat) and live (prod), then write keys into .env files."""
+    _run_bundled("firebase", list(ctx.args))
+
+
+@app.command("firebase-env", **_PASSTHROUGH)
+def firebase_env_cmd(ctx: typer.Context):
+    """Extract Firebase keys: fship keys <options.dart> <.env file> [more .env files]."""
+    _run_bundled("firebase-env", list(ctx.args))
+
+
+@app.command("regen", **_PASSTHROUGH)
+def regen_cmd(ctx: typer.Context):
+    """Run build_runner and dart fix --apply (freezed, json, envied)."""
+    _run_bundled("regen", list(ctx.args))
+
+
+@app.command("rename", **_PASSTHROUGH)
+def rename_cmd(ctx: typer.Context):
+    """Change app display name, bundle ID and Dart package name across platforms (interactive)."""
+    _run_bundled("rename", list(ctx.args))
+
+
+@app.command("app-name", **_PASSTHROUGH)
+def app_name_cmd(ctx: typer.Context):
+    """Update Android flavor app names: fship title "My App"."""
+    _run_bundled("app-name", list(ctx.args))
+
+
+@app.command("splash", **_PASSTHROUGH)
+def splash_cmd(ctx: typer.Context):
+    """Build assets/images/app_icon_splash.png from app_icon.png (needs the image package)."""
+    _run_bundled("splash", list(ctx.args))
+
+
+@app.command("api-log", **_PASSTHROUGH)
+def api_log_cmd(ctx: typer.Context):
+    """Pull api_log.txt from a device: fship pull [dev|qa|uat] [android|ios] [--clear]."""
+    _run_bundled("api-log", list(ctx.args))
+
+
+@app.command("fix", **_PASSTHROUGH)
+def fix_cmd(ctx: typer.Context):
+    """Code generation: build_runner then dart fix --apply. Use --watch for build_runner watch mode."""
+    args = list(ctx.args)
+    if "--watch" in args or "-w" in args:
+        from fship.operations.builder import run_build_runner
+
+        try:
+            run_build_runner(watch=True)
+        except FshipError as e:
+            console.print(f"[red]Error: {e}[/red]")
+            raise typer.Exit(1)
+        return
+    _run_bundled("regen", args)
+
+
+@app.command("flavors")
+def flavors_cmd(
+    names: str = typer.Argument(..., help="Comma-separated flavors, e.g. qa,uat,prod"),
+):
+    """Add flavors to the current Flutter project: lib/main_<flavor>.dart, Android productFlavors, .config/fship.json."""
+    from fship.operations.project import parse_flavors, setup_flavors
+
+    if not Path("pubspec.yaml").exists():
+        console.print("[red]Error: pubspec.yaml not found. Run from the Flutter project root.[/red]")
+        raise typer.Exit(1)
+    try:
+        setup_flavors(Path.cwd(), parse_flavors(names))
+    except FshipError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
 
 
 @app.command("gen")
@@ -297,7 +395,7 @@ def multi_release(
     """Release multiple flavors in sequence.
 
     Example:
-        fship multi-release qa,uat --bump patch
+        fship multi qa,uat --bump patch
     """
     from fship.runner import run_multi_release
 
@@ -587,18 +685,31 @@ def help():
     console.print("[dim]Automate Flutter releases to Firebase App Distribution[/dim]\n")
 
     console.print("[bold]COMMANDS[/bold]")
-    console.print("  [cyan]release[/cyan]         Release a flavor (version bump, build, distribute)")
-    console.print("  [cyan]publish[/cyan]         Prepare package for pub.dev (version bump, changelog, commit & tag)")
-    console.print("  [cyan]multi-release[/cyan]   Release multiple flavors in sequence")
+    console.print("  [cyan]ship[/cyan]            Release a flavor (version bump, build, distribute)")
+    console.print("  [cyan]pub[/cyan]             Prepare package for pub.dev (version bump, changelog, commit & tag)")
+    console.print("  [cyan]multi[/cyan]           Release multiple flavors in sequence")
     console.print("  [cyan]status[/cyan]          Show current version, last release, pending commits")
-    console.print("  [cyan]pre-check[/cyan]       Validate Flutter, Firebase, credentials before release")
-    console.print("  [cyan]init[/cyan]            Interactive setup with Firebase app ID guide")
+    console.print("  [cyan]check[/cyan]           Validate Flutter, Firebase, credentials before release")
+    console.print("  [cyan]init[/cyan]            In a Flutter project: flavors and Firebase setup. Elsewhere: create a new project")
+    console.print("  [cyan]flavor[/cyan]          Add flavors: lib/main_<flavor>.dart, Android productFlavors, fship.json")
+    console.print("  [cyan]make[/cyan]            Clean architecture scaffold: make <feature|view|controller|binding|usecase|repository|model> <name>")
+    console.print("  [cyan]generate[/cyan]        GetX CLI generators (locales, model)")
+    console.print("  [cyan]sort[/cyan]            Sort imports and format Dart files (GetX CLI)")
+    console.print("  [cyan]api[/cyan]             Scaffold an API endpoint (model, provider, client)")
+    console.print("  [cyan]env[/cyan]             Generate Dart env classes from .env.example")
+    console.print("  [cyan]sync[/cyan]            flutterfire configure for all envs, write keys to .env files")
+    console.print("  [cyan]keys[/cyan]            Extract Firebase keys: <options.dart> <.env files...>")
+    console.print("  [cyan]fix[/cyan]             build_runner and dart fix --apply (--watch for build_runner watch mode)")
+    console.print("  [cyan]rename[/cyan]          Change app name, bundle ID and Dart package name")
+    console.print("  [cyan]title[/cyan]           Update Android flavor app names")
+    console.print("  [cyan]splash[/cyan]          Generate the Android 12 splash icon")
+    console.print("  [cyan]pull[/cyan]            Pull api_log.txt from a device or simulator")
     console.print("  [cyan]validate[/cyan]        Check tools, config, and environment")
     console.print("  [cyan]version[/cyan]         Show fship version")
     console.print("  [cyan]help[/cyan]            Show this help message\n")
 
     console.print("[bold]RELEASE OPTIONS[/bold]")
-    console.print("  [cyan]fship release <flavor> [OPTIONS][/cyan]\n")
+    console.print("  [cyan]fship ship <flavor> [OPTIONS][/cyan]\n")
     console.print("  [yellow]<flavor>[/yellow]                Required: qa, uat, prod, or custom")
     console.print("  [yellow]--version, -v VERSION[/yellow]   Exact version (e.g., 3.0.4+79)")
     console.print("  [yellow]--bump, -b PART[/yellow]         Auto-bump: patch, minor, or major")
@@ -610,35 +721,47 @@ def help():
 
     console.print("[bold]RELEASE EXAMPLES[/bold]")
     console.print("  [dim]# Interactive version selection[/dim]")
-    console.print("  fship release qa\n")
+    console.print("  fship ship qa\n")
     console.print("  [dim]# Exact version[/dim]")
-    console.print("  fship release qa --version 3.0.4+79\n")
+    console.print("  fship ship qa --version 3.0.4+79\n")
     console.print("  [dim]# Auto-bump patch[/dim]")
-    console.print("  fship release qa --bump patch\n")
+    console.print("  fship ship qa --bump patch\n")
     console.print("  [dim]# Dry run (version + tag only, no build)[/dim]")
-    console.print("  fship release qa --skip-build --skip-distribute\n")
+    console.print("  fship ship qa --skip-build --skip-distribute\n")
     console.print("  [dim]# Retry distribution after fixing app ID[/dim]")
-    console.print("  fship release qa --resume-from distribute\n")
+    console.print("  fship ship qa --resume-from distribute\n")
     console.print("  [dim]# Prod release (pure semantic X.Y.Z+0)[/dim]")
-    console.print("  fship release prod --bump patch\n")
+    console.print("  fship ship prod --bump patch\n")
     console.print("  [dim]# Parallel Android + iOS builds[/dim]")
-    console.print("  FSHIP_PARALLEL_BUILDS=1 fship release qa\n")
+    console.print("  FSHIP_PARALLEL_BUILDS=1 fship ship qa\n")
 
     console.print("[bold]PUBLISH (package, no build/distribute)[/bold]")
-    console.print("  [cyan]fship publish [OPTIONS][/cyan]\n")
+    console.print("  [cyan]fship pub [OPTIONS][/cyan]\n")
     console.print("  [yellow]--version, -v VERSION[/yellow]   Exact version (e.g., 1.2.3+0)")
     console.print("  [yellow]--bump, -b PART[/yellow]         Auto-bump: patch, minor, or major")
     console.print("  [yellow]--no-push[/yellow]               Commit and tag locally, don't push\n")
     console.print("[bold]PUBLISH EXAMPLES[/bold]")
     console.print("  [dim]# Auto-bump patch and prepare for pub.dev[/dim]")
-    console.print("  fship publish --bump patch\n")
+    console.print("  fship pub --bump patch\n")
     console.print("  [dim]# Exact version[/dim]")
-    console.print("  fship publish --version 1.2.3+0\n")
+    console.print("  fship pub --version 1.2.3+0\n")
     console.print("  [dim]# Commit and tag locally only[/dim]")
-    console.print("  fship publish --bump minor --no-push\n")
+    console.print("  fship pub --bump minor --no-push\n")
+
+    console.print("[bold]PROJECT SETUP AND SCAFFOLDING[/bold]")
+    console.print("  [dim]# New project: GetX + clean architecture + flavors[/dim]")
+    console.print("  fship init --name my_app --org com.acme --flavors qa,uat,prod\n")
+    console.print("  [dim]# Add flavors to an existing project[/dim]")
+    console.print("  fship flavor qa,uat,prod\n")
+    console.print("  [dim]# Clean architecture: lib/features/<name>/{data,domain,presentation}[/dim]")
+    console.print("  fship make feature home")
+    console.print("  fship make controller cart   [dim](--force overwrites)[/dim]\n")
+    console.print("  [dim]# Code generation and GetX CLI[/dim]")
+    console.print("  fship fix --watch")
+    console.print("  fship create page:login   fship generate locales assets/locales   fship sort lib\n")
 
     console.print("[bold]MULTI-RELEASE[/bold]")
-    console.print("  [cyan]fship multi-release qa,uat --bump patch[/cyan]")
+    console.print("  [cyan]fship multi qa,uat --bump patch[/cyan]")
     console.print("  [dim]Releases qa then uat, shows per-flavor summary[/dim]\n")
 
     console.print("[bold]STATUS & CHECKS[/bold]")
@@ -678,6 +801,39 @@ def version():
     from fship import __version__
 
     console.print(f"fship {__version__}")
+
+
+# Short, memorable names. The original names keep working but are hidden from --help.
+SHORT_NAMES = {
+    "ship": "release",
+    "multi": "multi-release",
+    "pub": "publish",
+    "check": "pre-check",
+    "flavor": "flavors",
+    "make": "create",
+    "sync": "firebase",
+    "keys": "firebase-env",
+    "env": "envs",
+    "pull": "api-log",
+    "title": "app-name",
+}
+HIDDEN_ONLY = ["gen", "regen"]  # replaced by `fix`
+
+
+def _register_short_names() -> None:
+    by_name = {
+        (info.name or info.callback.__name__.replace("_", "-")): info
+        for info in app.registered_commands
+    }
+    for short, long in SHORT_NAMES.items():
+        info = by_name[long]
+        app.command(short, context_settings=info.context_settings, help=info.help)(info.callback)
+        info.hidden = True
+    for name in HIDDEN_ONLY:
+        by_name[name].hidden = True
+
+
+_register_short_names()
 
 
 if __name__ == "__main__":
