@@ -3,24 +3,40 @@
 Memorable, easy CLI for orchestrating Flutter release workflows to Firebase App Distribution.
 
 ```bash
-fship release qa                         # Interactive version bump + full release
-fship release qa --version 3.0.4+79      # Exact version
-fship release qa --bump patch            # Auto-increment patch
-fship release qa --resume-from distribute  # Retry after failure
-fship multi-release qa,uat --bump patch  # Release multiple flavors
-fship publish --bump patch               # Package publish: bump, changelog, commit & tag
+fship init                               # New Flutter project (GetX + clean arch + flavors), or set up flavors
+fship ship qa                            # Interactive release: pick bump, confirm, build, distribute
+fship ship qa --bump patch -y            # Auto-increment patch, no prompts
+fship ship qa --resume-from distribute   # Retry after failure
+fship make feature home                  # Clean architecture feature (data, domain, presentation)
+fship flavor qa,uat,prod                 # Add flavors: entrypoints, Android productFlavors, config
+fship sync                               # Firebase for every env, keys into .env files
+fship fix                                # build_runner + dart fix
+fship multi qa,uat --bump patch          # Release multiple flavors
+fship pub --bump patch                   # Package publish: bump, changelog, commit & tag
 fship status qa                          # Current version + last release info
-fship pre-check qa                       # Pre-flight checks before release
+fship check qa                           # Pre-flight checks before release
 ```
+
+Short names, one per task. The original long names (`release`, `multi-release`, ...) still work. See [All Commands](#all-commands-and-options).
+
 
 ## Quick Start
 
+**New project**
+
+1. **Install**: `pip install fship`
+2. **Create**: in an empty folder run `fship init` (asks for name, organization, flavors)
+3. **Configure**: add `.env.<flavor>` files with `APPIDANDROID` and `APPIDIOS`
+4. **Release**: `fship ship qa`
+
+**Existing project**
+
 1. **Install**: `pip install fship`
 2. **Initialize**: `cd /path/to/flutter/project && fship init`
-3. **Add Firebase App IDs**: Follow the interactive setup guide
+3. **Add Firebase App IDs**: follow the interactive setup guide
 4. **Validate**: `fship validate`
-5. **Pre-check**: `fship pre-check qa`
-6. **Release**: `fship release qa` (or your flavor name)
+5. **Pre-check**: `fship check qa`
+6. **Release**: `fship ship qa` (or your flavor name)
 
 ## Why fship?
 
@@ -36,6 +52,24 @@ fship pre-check qa                       # Pre-flight checks before release
 
 ## Features
 
+✓ **New Project Setup**
+- `fship init` outside a Flutter project runs `flutter create`, adds GetX, scaffolds a clean architecture `home` feature, wires `main.dart` and a widget test, and sets up flavors
+- Optional extra steps at the end: env classes, Firebase binding, splash icon, flavor app names
+
+✓ **Clean Architecture Scaffolding**
+- `fship make feature <name>` writes `lib/features/<name>/{data,domain,presentation}` (entity, model, repository, usecase, controller, binding, view)
+- Single pieces too: `view`, `controller`, `binding`, `usecase`, `repository`, `model`
+- Never overwrites existing files unless `--force`
+
+✓ **Flavor Setup**
+- `fship flavor qa,uat,prod` creates `lib/main_<flavor>.dart`, Android `productFlavors` and `.config/fship.json`
+
+✓ **Project Helpers (pure Python)**
+- `env` Dart env classes from `.env.example`, `sync` Firebase for all envs, `keys` extract Firebase keys, `api` endpoint scaffold, `rename` and `title` app naming, `splash` Android 12 icon, `pull` API log from a device, `fix` code generation
+
+✓ **GetX CLI Integration**
+- `fship make page:home`, `fship generate locales ...`, `fship sort` run GetX CLI, installed on first use (`dart pub global activate get_cli`)
+
 ✓ **Interactive Setup Guide**
 - Interactive `fship init` walks through Firebase App ID retrieval
 - Links to Firebase Console
@@ -48,8 +82,8 @@ fship pre-check qa                       # Pre-flight checks before release
 - Optional parallel APK + IPA builds (`FSHIP_PARALLEL_BUILDS=1`)
 
 ✓ **Version Management**
-- Interactive or automated version bumping
-- Auto-increment: patch, minor, or major
+- Interactive release menu (build only, patch, minor, major, or exact version) with a plan and confirmation before anything runs
+- Auto-increment: patch, minor, or major (non-prod flavors bump the app version too, e.g. `3.0.4-qa-2+79` → `3.0.5-qa-1+80`)
 - Exact version specification
 - Prod: pure semantic versioning (X.Y.Z+0, no suffix)
 - Non-prod: flavor suffix (e.g., 3.0.4-qa-2+79)
@@ -68,7 +102,7 @@ fship pre-check qa                       # Pre-flight checks before release
 ✓ **Multi-Flavor Support**
 - Separate configurations per flavor (qa, uat, prod, custom)
 - Flavor-specific entrypoints, build paths, Firebase app IDs
-- `fship multi-release qa,uat` releases multiple flavors in sequence
+- `fship multi qa,uat` releases multiple flavors in sequence
 
 ✓ **Auto-Rollback on Failure**
 - If distribution fails after commit/tag, automatically reverts
@@ -77,7 +111,7 @@ fship pre-check qa                       # Pre-flight checks before release
 - Resume cleanly with `--resume-from distribute`
 
 ✓ **Pre-Release Checks**
-- `fship pre-check <flavor>` validates everything before release
+- `fship check <flavor>` validates everything before release
 - Checks Flutter SDK, Firebase CLI, credentials, APK path
 
 ✓ **Release Status**
@@ -101,7 +135,7 @@ fship pre-check qa                       # Pre-flight checks before release
 - Required environment variable validation
 
 ✓ **Package Publish Mode**
-- `fship publish` bumps version, generates changelog, commits, and tags — no build or Firebase steps
+- `fship pub` bumps version, generates changelog, commits, and tags — no build or Firebase steps
 - Use before `dart pub publish` to prepare a package release
 - Same `--bump` and `--version` options as `release`
 
@@ -155,13 +189,25 @@ fship init
 fship validate
 ```
 
+### New Project
+
+Run `fship init` in a folder that is not a Flutter project:
+
+```bash
+fship init                                            # prompts for name, organization, flavors
+fship init --name my_app --org com.acme --flavors qa,uat,prod
+```
+
+It runs `flutter create`, adds `get`, generates the clean architecture `home` feature, wires `lib/main.dart` and `test/widget_test.dart`, then adds the flavors (entrypoints, Android `productFlavors`, `.config/fship.json`). iOS schemes and build configurations are not automated, add them in Xcode.
+
 ### Interactive Init Guide
 
-`fship init` will walk you through:
+In an existing Flutter project, `fship init` will walk you through:
 
 1. **Configure Flavors** — Choose which flavors (qa, uat, prod, custom)
 2. **Get Firebase App IDs** — Interactive guide with Firebase Console links
 3. **Set Environment Variables** — Choose between .env files or exports
+4. **Optional extra setup** — env classes (`fship env`), Firebase binding (`fship sync`), splash icon (`fship splash`), flavor app names (`fship title`). Each defaults to no.
 
 ### Configuration File Structure
 
@@ -184,33 +230,40 @@ After running `fship init`, your config is stored in `.config/fship.json`:
 
 ## Usage
 
-### Interactive Version Bump
+### Interactive Release
 
 ```bash
-fship release qa
+fship ship qa
 # Current version: 1.2.3+45
-# New version: 1.2.4+46
-# [shows full release workflow with progress]
+#   1) build only: 1.2.3-qa-1+46
+#   2) patch: 1.2.4-qa-1+46
+#   3) minor: 1.3.0-qa-1+46
+#   4) major: 2.0.0-qa-1+46
+# Select 1-4 or enter version (1):
+# Plan: qa  1.2.3+45 → 1.2.4-qa-1+46  build=yes  distribute=yes  push=yes
+# Proceed? [y/n] (y):
 ```
+
+Run `fship ship` with no flavor to pick one from a list. Use `-y` to skip the confirmation. The prompts are skipped automatically when stdin is not a terminal (CI).
 
 ### Exact Version (Non-Interactive)
 
 ```bash
-fship release qa --version 1.2.4+46
+fship ship qa --version 1.2.4+46
 ```
 
 ### Auto-Increment
 
 ```bash
-fship release qa --bump patch    # 1.2.3+45 → 1.2.4+0
-fship release qa --bump minor    # 1.2.3+45 → 1.3.0+0
-fship release qa --bump major    # 1.2.3+45 → 2.0.0+0
+fship ship prod --bump patch  # 1.2.3+45 → 1.2.4+0
+fship ship qa --bump patch    # 1.2.3+45 → 1.2.4-qa-1+46 (non-prod keeps a flavor suffix)
+fship ship qa --bump minor    # 1.2.3+45 → 1.3.0-qa-1+46
 ```
 
 ### Dry Run (Skip Build & Distribution)
 
 ```bash
-fship release qa --skip-build --skip-distribute
+fship ship qa --skip-build --skip-distribute
 # Only bumps version, generates changelog, commits, tags
 ```
 
@@ -219,8 +272,8 @@ fship release qa --skip-build --skip-distribute
 If release fails at any step, fix the issue and resume from that point:
 
 ```bash
-fship release qa --resume-from build       # Retry build and distribution
-fship release qa --resume-from distribute  # Retry distribution only
+fship ship qa --resume-from build       # Retry build and distribution
+fship ship qa --resume-from distribute  # Retry distribution only
 ```
 
 Steps: `version`, `changelog`, `notes`, `tag`, `build`, `distribute`
@@ -230,7 +283,7 @@ If release fails after git commit/tag, fship **auto-rolls back** the version bum
 ### Pre-Release Checks
 
 ```bash
-fship pre-check qa
+fship check qa
 # ✓ Config: flavor 'qa' found
 # ✓ Flutter: Flutter 3.x.x
 # ✓ Firebase CLI: 13.x.x
@@ -251,10 +304,63 @@ fship status qa
 ### Multi-Flavor Release
 
 ```bash
-fship multi-release qa,uat --bump patch
+fship multi qa,uat --bump patch
 # Releases qa first, then uat
 # Shows per-flavor success/failure summary
 ```
+
+### Clean Architecture Scaffolding
+
+```bash
+fship make feature user_profile    # all layers, 8 files
+fship make view cart               # one piece (a view needs its controller)
+fship make controller cart
+fship make usecase cart --force    # overwrite existing files
+```
+
+Output goes to `lib/features/<name>/`:
+
+```
+data/models, data/repositories              model, repository implementation
+domain/entities, repositories, usecases     entity, repository interface, usecase
+presentation/controllers, bindings, views   GetxController, Bindings, GetView
+```
+
+Names must be snake_case. After `feature`, `view` or `binding` fship prints the `GetPage(...)` to paste into your routes. Forms with a colon (`page:home`, `screen:home`) go to GetX CLI.
+
+### Flavors
+
+```bash
+fship flavor qa,uat,prod
+```
+
+Creates `lib/main_<flavor>.dart`, adds `productFlavors` to `android/app/build.gradle(.kts)` (`.qa`, `.uat` application ID suffixes, none for `prod`) and writes `.config/fship.json`. Existing files are skipped. iOS schemes are manual.
+
+### Project Helpers
+
+```bash
+fship env                          # Dart env classes from .env.example
+fship sync                         # flutterfire configure for dev/qa/uat/prod, keys into .env.* files
+fship keys options.dart .env.dev   # extract Firebase keys into one or more .env files
+fship api                          # scaffold an API endpoint (model, provider, client, interface)
+fship rename                       # app name, bundle ID, Dart package name
+fship title "My App"               # Android flavor app names
+fship splash                       # assets/images/app_icon_splash.png (needs Pillow)
+fship pull dev android --clear     # pull api_log.txt into logs/ and split it per API
+```
+
+`sync` needs `firebase login` and `flutterfire_cli`. `splash` needs Pillow: `pipx inject fship Pillow` or `pip install fship[images]`. `pull` uses the app ID base `com.brownsgroup.leads`, override it with `FSHIP_APP_ID_BASE`. `env` and `api` expect the `lib/infrastructure/...` layout of the Flutter GetX template. `title` only edits a Groovy `build.gradle`.
+
+### Code Generation and GetX CLI
+
+```bash
+fship fix                          # build_runner build --delete-conflicting-outputs, then dart fix --apply
+fship fix --watch                  # build_runner watch mode only
+fship generate locales assets/locales
+fship sort lib                     # sort imports and format (GetX CLI)
+```
+
+GetX CLI (`get_cli`) is installed automatically on first use.
 
 ### Android App Bundle (Play Store)
 
@@ -265,9 +371,9 @@ Build AAB directly using Flutter's appbundle target. The `build_aab` function in
 For Dart/Flutter packages — bumps version, generates changelog, commits, and tags. No build or Firebase distribution.
 
 ```bash
-fship publish --bump patch         # 0.9.5 → 0.9.6, commit, tag v0.9.6
-fship publish --version 1.0.0+0   # Exact version
-fship publish --no-push            # Commit + tag locally, push manually
+fship pub --bump patch         # 0.9.5 → 0.9.6, commit, tag v0.9.6
+fship pub --version 1.0.0+0   # Exact version
+fship pub --no-push            # Commit + tag locally, push manually
 ```
 
 Then publish the package:
@@ -281,7 +387,7 @@ dart pub publish
 Set environment variable to enable parallel builds:
 
 ```bash
-FSHIP_PARALLEL_BUILDS=1 fship release qa
+FSHIP_PARALLEL_BUILDS=1 fship ship qa
 # Builds APK and IPA simultaneously using threads
 ```
 
@@ -320,7 +426,7 @@ APPIDIOS=1:666666:ios:ffffff...
 ```bash
 export APPIDANDROID='1:123456:android:abcdef...'
 export APPIDIOS='1:987654:ios:fedcba...'
-fship release qa
+fship ship qa
 ```
 
 ### Getting Firebase App IDs
@@ -344,7 +450,6 @@ fship release qa
 | `fship pub` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
 | `fship make <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`. `--force` overwrites. Other forms like `page:home` go to GetX CLI |
 | `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
-| `fship arch` | Generate the GetX CLI project structure (pick **Clean**). Overwrites `lib/` |
 | `fship sort` | Sort imports and format Dart files (GetX CLI) |
 | `fship api` | Scaffold an API endpoint: model, provider, client, interface, cancel token (interactive) |
 | `fship env` | Generate Dart env classes (dev, qa, uat, prod) from `.env.example` |
@@ -368,9 +473,9 @@ fship release qa
 
 | Option | Description |
 |---|---|
-| `<flavor>` | Required. Flavor to release: `qa`, `uat`, `prod`, or custom |
+| `<flavor>` | Flavor to release: `qa`, `uat`, `prod`, or custom. Prompted if omitted |
 | `--version, -v VERSION` | Exact version (e.g., `3.0.4+79`). Skips interactive prompt |
-| `--bump, -b PART` | Auto-increment: `patch`, `minor`, or `major`. Resets build to 0 |
+| `--bump, -b PART` | Auto-increment: `patch`, `minor`, or `major`. Prod resets build to 0, other flavors keep a flavor suffix and a rising build number |
 | `--skip-build` | Skip Flutter build step (useful for testing config) |
 | `--skip-distribute` | Skip Firebase distribution (dry-run mode) |
 | `--no-push` | Commit and tag locally — don't push to remote |
@@ -409,37 +514,37 @@ fship release qa
 
 ```bash
 # Interactive (prompts for version)
-fship release qa
+fship ship qa
 
 # Exact version
-fship release qa --version 3.0.4+79
+fship ship qa --version 3.0.4+79
 
 # Auto-increment (patch)
-fship release qa --bump patch     # X.Y.Z+B → X.Y.(Z+1)+0
+fship ship qa --bump patch     # X.Y.Z+B → X.Y.(Z+1)-qa-1+(B+1)
 
 # Auto-increment (minor)
-fship release qa --bump minor     # X.Y.Z+B → X.(Y+1).0+0
+fship ship qa --bump minor     # X.Y.Z+B → X.(Y+1).0-qa-1+(B+1)
 
 # Auto-increment (major)
-fship release qa --bump major     # X.Y.Z+B → (X+1).0.0+0
+fship ship qa --bump major     # X.Y.Z+B → (X+1).0.0-qa-1+(B+1)
 
 # Prod flavor (semantic versioning, no suffix)
-fship release prod --bump patch   # X.Y.Z+B → X.Y.(Z+1)+0
+fship ship prod --bump patch   # X.Y.Z+B → X.Y.(Z+1)+0
 
 # Dry run (version + changelog + tag, no build/distribute)
-fship release qa --skip-build --skip-distribute
+fship ship qa --skip-build --skip-distribute
 
 # No push (local commit/tag only)
-fship release qa --no-push
+fship ship qa --no-push
 
 # Retry from build (after fixing app ID, build paths, etc.)
-fship release qa --resume-from build
+fship ship qa --resume-from build
 
 # Retry from distribution (after fixing Firebase config)
-fship release qa --resume-from distribute
+fship ship qa --resume-from distribute
 
 # Custom flavor (user-defined in .config/fship.json)
-fship release staging --version 2.0.0+0
+fship ship staging --version 2.0.0+0
 ```
 
 ### Version Format
@@ -447,7 +552,8 @@ fship release staging --version 2.0.0+0
 **Standard flavors (qa, uat, custom)**:
 - With suffix: `X.Y.Z-suffix+B` (e.g., `3.0.4-qa-2+79`)
 - Without suffix: `X.Y.Z+B` (e.g., `3.0.4+77`)
-- Bumping adds flavor suffix if missing: `3.0.4+77` → `3.0.4-qa-1+78`
+- Build only adds the flavor suffix: `3.0.4+77` → `3.0.4-qa-1+78`
+- `--bump patch|minor|major` bumps the app version and restarts the suffix: `3.0.4-qa-2+79` → `3.0.5-qa-1+80`
 
 **Prod flavor**:
 - Pure semantic: `X.Y.Z+0` (e.g., `3.0.5+0`)
@@ -471,22 +577,22 @@ If release fails at any step, fix the issue and retry from that point:
 
 ```bash
 # Release failed at build step
-fship release qa --resume-from build       # Skip version/changelog/tag, retry build
+fship ship qa --resume-from build       # Skip version/changelog/tag, retry build
 
 # Release failed at distribution
-fship release qa --resume-from distribute  # Skip build, retry distribution
+fship ship qa --resume-from distribute  # Skip build, retry distribution
 
 # Available steps: version, changelog, notes, tag, build, distribute
 ```
 
 **Example workflow**:
 ```bash
-fship release qa --version 3.0.5+0
+fship ship qa --version 3.0.5+0
 # → Firebase distribution fails (wrong app ID)
 
 # Fix: Update .env.qa with correct APPIDANDROID
 
-fship release qa --resume-from distribute
+fship ship qa --resume-from distribute
 # → Retries distribution (skips version bump, build, tag)
 ```
 
@@ -496,6 +602,7 @@ fship release qa --resume-from distribute
 - Flutter SDK
 - Firebase CLI: `npm install -g firebase-tools`
 - git-chglog: `brew install git-chglog` (macOS) or `npm install -g git-chglog`
+- Optional: `flutterfire_cli` for `fship sync`, Pillow for `fship splash`; GetX CLI is installed on first use
 
 ## Troubleshooting
 
@@ -527,8 +634,8 @@ npm install -g git-chglog
 - Fix the underlying issue (e.g., update app IDs, check Firebase setup)
 - Use `--resume-from` to skip completed steps and retry from failure point:
 ```bash
-fship release qa --resume-from build       # Retry build (skip version/tag)
-fship release qa --resume-from distribute  # Retry distribution (skip build)
+fship ship qa --resume-from build       # Retry build (skip version/tag)
+fship ship qa --resume-from distribute  # Retry distribution (skip build)
 ```
 
 ## Security
