@@ -10,12 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `fship init` outside a Flutter project creates a new project (GetX, clean architecture `home` feature, flavors) and offers optional extra setup
-- `fship make <kind> <name>`: clean architecture scaffolding in `lib/features/<name>`
+- `fship create <kind> <name>`: clean architecture scaffolding in `lib/features/<name>`
 - `fship flavor`: entrypoints, Android `productFlavors` and `.config/fship.json`
 - Project helper commands ported to Python: `env`, `sync`, `keys`, `api`, `rename`, `title`, `splash`, `pull`, `fix`
-- GetX CLI passthrough: `generate`, `sort`, `make page:x`, installed on first use
+- GetX CLI passthrough: `generate`, `sort`, `create page:x`, installed on first use
 - Interactive release: flavor prompt, release kind menu, plan confirmation, `--yes`
-- Short command names: `ship`, `multi`, `pub`, `check`, `flavor`, `make`, `sync`, `keys`, `env`, `pull`, `title`, `fix` (long names still work)
+- Short command names: `ship`, `multi`, `pub`, `check`, `flavor`, `sync`, `keys`, `env`, `pull`, `title`, `fix` (long names still work)
 
 ### Changed
 

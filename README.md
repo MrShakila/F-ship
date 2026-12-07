@@ -7,7 +7,7 @@ fship init                               # New Flutter project (GetX + clean arc
 fship ship qa                            # Interactive release: pick bump, confirm, build, distribute
 fship ship qa --bump patch -y            # Auto-increment patch, no prompts
 fship ship qa --resume-from distribute   # Retry after failure
-fship make feature home                  # Clean architecture feature (data, domain, presentation)
+fship create feature home                  # Clean architecture feature (data, domain, presentation)
 fship flavor qa,uat,prod                 # Add flavors: entrypoints, Android productFlavors, config
 fship sync                               # Firebase for every env, keys into .env files
 fship fix                                # build_runner + dart fix
@@ -57,7 +57,7 @@ Short names, one per task. The original long names (`release`, `multi-release`, 
 - Optional extra steps at the end: env classes, Firebase binding, splash icon, flavor app names
 
 ✓ **Clean Architecture Scaffolding**
-- `fship make feature <name>` writes `lib/features/<name>/{data,domain,presentation}` (entity, model, repository, usecase, controller, binding, view)
+- `fship create feature <name>` writes `lib/features/<name>/{data,domain,presentation}` (entity, model, repository, usecase, controller, binding, view)
 - Single pieces too: `view`, `controller`, `binding`, `usecase`, `repository`, `model`
 - Never overwrites existing files unless `--force`
 
@@ -68,7 +68,7 @@ Short names, one per task. The original long names (`release`, `multi-release`, 
 - `env` Dart env classes from `.env.example`, `sync` Firebase for all envs, `keys` extract Firebase keys, `api` endpoint scaffold, `rename` and `title` app naming, `splash` Android 12 icon, `pull` API log from a device, `fix` code generation
 
 ✓ **GetX CLI Integration**
-- `fship make page:home`, `fship generate locales ...`, `fship sort` run GetX CLI, installed on first use (`dart pub global activate get_cli`)
+- `fship create page:home`, `fship generate locales ...`, `fship sort` run GetX CLI, installed on first use (`dart pub global activate get_cli`)
 
 ✓ **Interactive Setup Guide**
 - Interactive `fship init` walks through Firebase App ID retrieval
@@ -312,10 +312,12 @@ fship multi qa,uat --bump patch
 ### Clean Architecture Scaffolding
 
 ```bash
-fship make feature user_profile    # all layers, 8 files
-fship make view cart               # one piece (a view needs its controller)
-fship make controller cart
-fship make usecase cart --force    # overwrite existing files
+fship create feature user_profile    # all layers, 8 files
+fship create view cart               # one piece (a view needs its controller)
+fship create controller cart
+fship create usecase cart --force    # overwrite existing files
+fship create widget price_tag        # lib/core/widgets/price_tag/ with PriceTag + PriceTagController
+fship create widget price_tag on cart  # lib/features/cart/presentation/widgets/price_tag/
 ```
 
 Output goes to `lib/features/<name>/`:
@@ -442,13 +444,13 @@ fship ship qa
 
 ### Commands
 
-**Names:** each task has one short name. The original long names (`release`, `multi-release`, `publish`, `pre-check`, `flavors`, `create`, `firebase`, `firebase-env`, `envs`, `api-log`, `app-name`, `gen`) still work.
+**Names:** each task has one short name. The original long names (`release`, `multi-release`, `publish`, `pre-check`, `flavors`, `firebase`, `firebase-env`, `envs`, `api-log`, `app-name`, `gen`) still work.
 
 | Command | Description |
 |---|---|
 | `fship ship <flavor>` | Full release: version bump → changelog → tag → build → distribute |
 | `fship pub` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
-| `fship make <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`. `--force` overwrites. Other forms like `page:home` go to GetX CLI |
+| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`, `widget` (own `<Name>Controller`, `widget <name> [on <feature>]`). `--force` overwrites. Other forms like `page:home` go to GetX CLI |
 | `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
 | `fship sort` | Sort imports and format Dart files (GetX CLI) |
 | `fship api` | Scaffold an API endpoint: model, provider, client, interface, cancel token (interactive) |

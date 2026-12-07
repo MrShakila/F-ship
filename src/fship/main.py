@@ -126,10 +126,11 @@ def _run_getx(subcommand: str, args: list[str]) -> None:
 
 @app.command("create", **_PASSTHROUGH)
 def create(ctx: typer.Context):
-    """Clean architecture scaffolding. Usage: fship make <kind> <name> [--force].
+    """Clean architecture scaffolding. Usage: fship create <kind> <name> [--force].
 
     Kinds: feature (all layers), view, controller, binding, usecase, repository, model.
     Output goes to lib/features/<name>/{data,domain,presentation}.
+    Widgets: fship create widget <name> (lib/core/widgets) or fship create widget <name> on <feature>.
     Anything else (e.g. page:home, screen:home) is passed to GetX CLI.
     """
     from fship.operations.clean_arch import KINDS, create_clean, read_package_name, route_hint
@@ -138,6 +139,18 @@ def create(ctx: typer.Context):
     args = list(ctx.args)
     force = "--force" in args
     args = [a for a in args if a != "--force"]
+
+    if args and args[0] == "widget":
+        from fship.operations.clean_arch import create_widget
+
+        if len(args) == 2:
+            _guard(create_widget, args[1], None, force)
+        elif len(args) == 4 and args[2] == "on":
+            _guard(create_widget, args[1], args[3], force)
+        else:
+            console.print("[red]Usage: fship create widget <name> \\[on <feature>] \\[--force][/red]")
+            raise typer.Exit(1)
+        return
 
     if len(args) != 2 or args[0] not in KINDS:
         _run_getx("create", args)  # exits
@@ -782,7 +795,7 @@ def help():
     console.print("  [cyan]check[/cyan]           Validate Flutter, Firebase, credentials before release")
     console.print("  [cyan]init[/cyan]            In a Flutter project: flavors and Firebase setup. Elsewhere: create a new project")
     console.print("  [cyan]flavor[/cyan]          Add flavors: lib/main_<flavor>.dart, Android productFlavors, fship.json")
-    console.print("  [cyan]make[/cyan]            Clean architecture scaffold: make <feature|view|controller|binding|usecase|repository|model> <name>")
+    console.print("  [cyan]create[/cyan]          Clean architecture scaffold: create <feature|view|controller|binding|usecase|repository|model|widget> <name>")
     console.print("  [cyan]generate[/cyan]        GetX CLI generators (locales, model)")
     console.print("  [cyan]sort[/cyan]            Sort imports and format Dart files (GetX CLI)")
     console.print("  [cyan]api[/cyan]             Scaffold an API endpoint (model, provider, client)")
@@ -844,8 +857,9 @@ def help():
     console.print("  [dim]# Add flavors to an existing project[/dim]")
     console.print("  fship flavor qa,uat,prod\n")
     console.print("  [dim]# Clean architecture: lib/features/<name>/{data,domain,presentation}[/dim]")
-    console.print("  fship make feature home")
-    console.print("  fship make controller cart   [dim](--force overwrites)[/dim]\n")
+    console.print("  fship create feature home")
+    console.print("  fship create controller cart   [dim](--force overwrites)[/dim]")
+    console.print("  fship create widget price_tag on cart   [dim](shared: fship create widget price_tag)[/dim]\n")
     console.print("  [dim]# Code generation and GetX CLI[/dim]")
     console.print("  fship fix --watch")
     console.print("  fship create page:login   fship generate locales assets/locales   fship sort lib\n")
@@ -900,7 +914,6 @@ SHORT_NAMES = {
     "pub": "publish",
     "check": "pre-check",
     "flavor": "flavors",
-    "make": "create",
     "sync": "firebase",
     "keys": "firebase-env",
     "env": "envs",

@@ -44,3 +44,22 @@ def test_view_only_and_no_overwrite(tmp_path):
 def test_unknown_kind(tmp_path):
     with pytest.raises(ValidationError):
         create_clean("nope", "home", root=_project(tmp_path))
+
+
+def test_widget_has_own_controller(tmp_path):
+    from fship.operations.clean_arch import create_widget
+
+    root = _project(tmp_path)
+    shared = create_widget("price_tag", root=root)
+    folder = root / "lib/core/widgets/price_tag"
+    assert shared == [folder / "price_tag.dart", folder / "price_tag_controller.dart"]
+    assert "GetBuilder<PriceTagController>" in shared[0].read_text()
+    assert "import 'price_tag_controller.dart';" in shared[0].read_text()
+    assert "class PriceTagController extends GetxController" in shared[1].read_text()
+
+    scoped = create_widget("price_tag", "cart", root=root)
+    assert scoped[0] == root / "lib/features/cart/presentation/widgets/price_tag/price_tag.dart"
+    assert create_widget("price_tag", "cart", root=root) == []
+    assert len(create_widget("price_tag", "cart", force=True, root=root)) == 2
+    with pytest.raises(ValidationError):
+        create_widget("../x", root=root)

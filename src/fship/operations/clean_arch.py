@@ -187,6 +187,73 @@ def create_clean(kind: str, name: str, force: bool = False, root: Path = None) -
     return written
 
 
+WIDGET_TEMPLATE = """import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '@@N@@_controller.dart';
+
+class @@P@@ extends StatelessWidget {
+  const @@P@@({super.key, this.tag});
+
+  /// Use a different tag per instance when the widget appears more than once.
+  final String? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    return GetBuilder<@@P@@Controller>(
+      init: @@P@@Controller(),
+      tag: tag,
+      builder: (controller) {
+        // Read state from `controller` and wrap reactive parts in Obx(() => ...).
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}
+"""
+
+WIDGET_CONTROLLER_TEMPLATE = """import 'package:get/get.dart';
+
+class @@P@@Controller extends GetxController {
+  // Add observables (.obs) and methods for this widget here.
+}
+"""
+
+
+def create_widget(name: str, feature: str = None, force: bool = False, root: Path = None) -> list[Path]:
+    """Create a widget with its own controller (GetBuilder + <Name>Controller).
+
+    Shared: lib/core/widgets/<name>/. With a feature:
+    lib/features/<feature>/presentation/widgets/<name>/.
+    Never overwrites existing files unless force is set.
+    """
+    validate_name(name)
+    if feature:
+        validate_name(feature)
+    root = root or Path.cwd()
+    if not (root / "pubspec.yaml").exists():
+        raise ValidationError("pubspec.yaml not found. Run from the Flutter project root.")
+
+    base = root / FEATURES_DIR / feature / "presentation" / "widgets" if feature else root / "lib" / "core" / "widgets"
+    folder = base / name
+    P = pascal(name)
+    files = {
+        folder / f"{name}.dart": WIDGET_TEMPLATE.replace("@@P@@", P).replace("@@N@@", name),
+        folder / f"{name}_controller.dart": WIDGET_CONTROLLER_TEMPLATE.replace("@@P@@", P),
+    }
+
+    written = []
+    for path, content in files.items():
+        if path.exists() and not force:
+            console.print(f"[yellow]⚠ skipped (exists):[/yellow] {path.relative_to(root)}")
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        console.print(f"[green]✓[/green] {path.relative_to(root)}")
+        written.append(path)
+    return written
+
+
 def route_hint(name: str, pkg: str) -> str:
     P = pascal(name)
     return (
