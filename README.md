@@ -7,7 +7,8 @@ fship init                               # New Flutter project (GetX + clean arc
 fship ship qa                            # Interactive release: pick bump, confirm, build, distribute
 fship ship qa --bump patch -y            # Auto-increment patch, no prompts
 fship ship qa --resume-from distribute   # Retry after failure
-fship create feature home                  # Clean architecture feature (data, domain, presentation)
+fship create feature home                # Clean architecture feature (data, domain, presentation)
+fship create widget price_tag on cart    # Widget with its own PriceTagController
 fship flavor qa,uat,prod                 # Add flavors: entrypoints, Android productFlavors, config
 fship sync                               # Firebase for every env, keys into .env files
 fship fix                                # build_runner + dart fix
@@ -58,7 +59,8 @@ Short names, one per task. The original long names (`release`, `multi-release`, 
 
 ✓ **Clean Architecture Scaffolding**
 - `fship create feature <name>` writes `lib/features/<name>/{data,domain,presentation}` (entity, model, repository, usecase, controller, binding, view)
-- Single pieces too: `view`, `controller`, `binding`, `usecase`, `repository`, `model`
+- Single pieces too: `view` (with its own controller and binding), `controller`, `binding`, `usecase`, `repository`, `model`
+- `widget`: a GetX widget with its own controller (`PriceTag` + `PriceTagController`), shared or inside a feature
 - Never overwrites existing files unless `--force`
 
 ✓ **Flavor Setup**
@@ -313,11 +315,9 @@ fship multi qa,uat --bump patch
 
 ```bash
 fship create feature user_profile    # all layers, 8 files
-fship create view cart               # one piece (a view needs its controller)
+fship create view cart               # view + its own CartController + binding (no usecase needed)
 fship create controller cart
 fship create usecase cart --force    # overwrite existing files
-fship create widget price_tag        # lib/core/widgets/price_tag/ with PriceTag + PriceTagController
-fship create widget price_tag on cart  # lib/features/cart/presentation/widgets/price_tag/
 ```
 
 Output goes to `lib/features/<name>/`:
@@ -328,7 +328,25 @@ domain/entities, repositories, usecases     entity, repository interface, usecas
 presentation/controllers, bindings, views   GetxController, Bindings, GetView
 ```
 
-Names must be snake_case. After `feature`, `view` or `binding` fship prints the `GetPage(...)` to paste into your routes. Forms with a colon (`page:home`, `screen:home`) go to GetX CLI.
+Names must be snake_case. Existing files are skipped unless you pass `--force`.
+
+**Routes:** after `feature`, `view` or `binding`, once both the view and the binding exist, fship adds a `GetPage` for `/<name>` and the two imports to your GetPage list. It looks for `app_pages.dart` first, then `main.dart`, then any file with a `GetPage` list. If it finds none, it prints the snippet to paste. If your project keeps route names in GetX CLI's `abstract class Routes` / `_Paths` (the `app_routes.dart` file), fship adds `static const NAME = ...` to both and uses `name: _Paths.NAME` (path `/user-profile` for `user_profile`). Otherwise it writes `name: '/<name>'`. A route that already exists is left alone. Pass `--no-route` to skip it. Forms with a colon (`page:home`, `screen:home`) go to GetX CLI.
+
+#### Widgets
+
+```bash
+fship create widget price_tag            # shared: lib/core/widgets/price_tag/
+fship create widget price_tag on cart    # lib/features/cart/presentation/widgets/price_tag/
+```
+
+Each widget gets a folder with two files:
+
+```
+price_tag.dart              PriceTag, a StatelessWidget wrapping GetBuilder<PriceTagController>
+price_tag_controller.dart   PriceTagController extends GetxController
+```
+
+The widget creates its own controller through `GetBuilder(init: ...)`, so there is no binding to register, and the controller is removed with the widget. It takes an optional `tag`, so one screen can show several instances with a separate controller each.
 
 ### Flavors
 
@@ -450,7 +468,7 @@ fship ship qa
 |---|---|
 | `fship ship <flavor>` | Full release: version bump → changelog → tag → build → distribute |
 | `fship pub` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
-| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view`, `controller`, `binding`, `usecase`, `repository`, `model`, `widget` (own `<Name>Controller`, `widget <name> [on <feature>]`). `--force` overwrites. Other forms like `page:home` go to GetX CLI |
+| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view` (view, controller, binding), `controller`, `binding`, `usecase`, `repository`, `model`, `widget` (own `<Name>Controller`, `widget <name> [on <feature>]`). `--force` overwrites, `--no-route` skips route registration. Other forms like `page:home` go to GetX CLI |
 | `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
 | `fship sort` | Sort imports and format Dart files (GetX CLI) |
 | `fship api` | Scaffold an API endpoint: model, provider, client, interface, cancel token (interactive) |

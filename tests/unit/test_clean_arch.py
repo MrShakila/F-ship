@@ -31,14 +31,21 @@ def test_feature_writes_all_layers(tmp_path):
     assert (base / "presentation/views/home_view.dart").exists()
 
 
-def test_view_only_and_no_overwrite(tmp_path):
+def test_view_has_own_controller_and_no_overwrite(tmp_path):
     root = _project(tmp_path)
-    assert len(create_clean("view", "home", root=root)) == 1
-    view = root / "lib/features/home/presentation/views/home_view.dart"
+    written = create_clean("view", "home", root=root)
+    assert len(written) == 3
+    base = root / "lib/features/home/presentation"
+    assert (base / "controllers/home_controller.dart").exists()
+    assert (base / "bindings/home_binding.dart").exists()
+    controller = (base / "controllers/home_controller.dart").read_text()
+    assert "class HomeController extends GetxController" in controller
+    assert "usecase" not in controller.lower()
+    view = base / "views/home_view.dart"
     view.write_text("custom")
     assert create_clean("view", "home", root=root) == []
     assert view.read_text() == "custom"
-    assert len(create_clean("view", "home", force=True, root=root)) == 1
+    assert len(create_clean("view", "home", force=True, root=root)) == 3
 
 
 def test_unknown_kind(tmp_path):
@@ -63,3 +70,93 @@ def test_widget_has_own_controller(tmp_path):
     assert len(create_widget("price_tag", "cart", force=True, root=root)) == 2
     with pytest.raises(ValidationError):
         create_widget("../x", root=root)
+
+
+ROUTES = """import 'package:get/get.dart';
+
+import 'package:demo_app/features/home/presentation/views/home_view.dart';
+
+class AppPages {
+  static final routes = [
+    GetPage(
+      name: '/home',
+      page: () => const HomeView(),
+    ),
+  ];
+}
+"""
+
+
+def test_register_route(tmp_path):
+    from fship.operations.clean_arch import register_route
+
+    root = _project(tmp_path)
+    assert register_route("price", root) == "not-found"
+    routes = root / "lib/app/routes/app_pages.dart"
+    routes.parent.mkdir(parents=True)
+    routes.write_text(ROUTES)
+    assert register_route("price", root) == "added"
+    text = routes.read_text()
+    assert "name: '/price'," in text and "binding: PriceBinding()," in text
+    assert "import 'package:demo_app/features/price/presentation/views/price_view.dart';" in text
+    assert text.index("name: '/price'") < text.index("  ];")
+    assert register_route("price", root) == "exists"
+
+
+def test_register_route_ignores_dart_named_directories(tmp_path):
+    from fship.operations.clean_arch import register_route
+
+    root = _project(tmp_path)
+    (root / "lib/domain/models/app_config.dart").mkdir(parents=True)
+    (root / "lib/gen.g.dart").write_text("GetPage(")
+    routes = root / "lib/app/routes/app_pages.dart"
+    routes.parent.mkdir(parents=True)
+    routes.write_text(ROUTES)
+    assert register_route("price", root) == "added"
+
+
+PAGES = """import 'package:get/get.dart';
+
+part 'app_routes.dart';
+
+class AppPages {
+  static final routes = [
+    GetPage(
+      name: _Paths.HOME,
+      page: () => const HomeView(),
+    ),
+  ];
+}
+"""
+
+APP_ROUTES = """part of 'app_pages.dart';
+
+abstract class Routes {
+  Routes._();
+  static const HOME = _Paths.HOME;
+}
+
+abstract class _Paths {
+  _Paths._();
+  static const HOME = '/home';
+}
+"""
+
+
+def test_register_route_uses_routes_and_paths_constants(tmp_path):
+    from fship.operations.clean_arch import register_route
+
+    root = _project(tmp_path)
+    routes = root / "lib/app/routes"
+    routes.mkdir(parents=True)
+    (routes / "app_pages.dart").write_text(PAGES)
+    (routes / "app_routes.dart").write_text(APP_ROUTES)
+
+    assert register_route("price_list", root) == "added"
+    consts = (routes / "app_routes.dart").read_text()
+    assert "static const PRICE_LIST = _Paths.PRICE_LIST;" in consts
+    assert "static const PRICE_LIST = '/price-list';" in consts
+    assert consts.index("PRICE_LIST = _Paths") < consts.index("abstract class _Paths")
+    assert "name: _Paths.PRICE_LIST," in (routes / "app_pages.dart").read_text()
+    assert register_route("price_list", root) == "exists"
+    assert consts.count("static const PRICE_LIST") == 2

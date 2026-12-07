@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fship init` outside a Flutter project creates a new project (GetX, clean architecture `home` feature, flavors) and offers optional extra setup
 - `fship create <kind> <name>`: clean architecture scaffolding in `lib/features/<name>`
+- `fship create feature|view|binding` registers the GetPage route automatically (`--no-route` to skip), using the `Routes` / `_Paths` constants when the project has them
+- `fship create view <name>` also writes its own controller and binding
+- `fship create widget <name> [on <feature>]`: widget with its own GetX controller
 - `fship flavor`: entrypoints, Android `productFlavors` and `.config/fship.json`
 - Project helper commands ported to Python: `env`, `sync`, `keys`, `api`, `rename`, `title`, `splash`, `pull`, `fix`
 - GetX CLI passthrough: `generate`, `sort`, `create page:x`, installed on first use

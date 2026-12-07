@@ -126,19 +126,26 @@ def _run_getx(subcommand: str, args: list[str]) -> None:
 
 @app.command("create", **_PASSTHROUGH)
 def create(ctx: typer.Context):
-    """Clean architecture scaffolding. Usage: fship create <kind> <name> [--force].
+    """Clean architecture scaffolding. Usage: fship create <kind> <name> [--force] [--no-route].
 
     Kinds: feature (all layers), view, controller, binding, usecase, repository, model.
     Output goes to lib/features/<name>/{data,domain,presentation}.
     Widgets: fship create widget <name> (lib/core/widgets) or fship create widget <name> on <feature>.
     Anything else (e.g. page:home, screen:home) is passed to GetX CLI.
     """
-    from fship.operations.clean_arch import KINDS, create_clean, read_package_name, route_hint
-    from pathlib import Path
+    from fship.operations.clean_arch import (
+        FEATURES_DIR,
+        KINDS,
+        create_clean,
+        read_package_name,
+        register_route,
+        route_hint,
+    )
 
     args = list(ctx.args)
     force = "--force" in args
-    args = [a for a in args if a != "--force"]
+    no_route = "--no-route" in args
+    args = [a for a in args if a not in ("--force", "--no-route")]
 
     if args and args[0] == "widget":
         from fship.operations.clean_arch import create_widget
@@ -159,8 +166,20 @@ def create(ctx: typer.Context):
     try:
         written = create_clean(kind, name, force=force)
         if kind in ("feature", "view", "binding") and written:
-            console.print("\n[dim]Register the route:[/dim]")
-            console.print(route_hint(name, read_package_name(Path.cwd())))
+            root = Path.cwd()
+            base = root / FEATURES_DIR / name / "presentation"
+            ready = (base / "views" / f"{name}_view.dart").exists() and (base / "bindings" / f"{name}_binding.dart").exists()
+            status = "skipped" if no_route or not ready else register_route(name, root)
+            if status == "exists":
+                console.print(f"[dim]Route /{name} is already registered.[/dim]")
+            elif status != "added":
+                reason = (
+                    "" if no_route
+                    else " (needs both the view and the binding)" if not ready
+                    else " (no GetPage list found)"
+                )
+                console.print(f"\n[dim]Register the route{reason}:[/dim]")
+                console.print(route_hint(name, read_package_name(root)))
     except FshipError as e:
         console.print(f"[red]Error: {e}[/red]")
         raise typer.Exit(1)
