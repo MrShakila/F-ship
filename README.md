@@ -61,6 +61,7 @@ Short names, one per task. The original long names (`release`, `multi-release`, 
 - `fship create feature <name>` writes `lib/features/<name>/{data,domain,presentation}` (entity, model, repository, usecase, controller, binding, view)
 - Single pieces too: `view` (with its own controller and binding), `controller`, `binding`, `usecase`, `repository`, `model`
 - `widget`: a GetX widget with its own controller (`PriceTag` + `PriceTagController`), shared or inside a feature
+- `form`: a `reactive_forms` form with enum keys and a GetX controller, from inline fields
 - Never overwrites existing files unless `--force`
 
 ✓ **Flavor Setup**
@@ -348,6 +349,20 @@ price_tag_controller.dart   PriceTagController extends GetxController
 
 The widget creates its own controller through `GetBuilder(init: ...)`, so there is no binding to register, and the controller is removed with the widget. It takes an optional `tag`, so one screen can show several instances with a separate controller each.
 
+### Forms
+
+```bash
+fship create form login email:email password:password remember:bool
+fship create form profile first_name last_name age:int on account
+```
+
+Fields are `name` or `name:type` (snake_case). Types: `string` (default), `email`, `password`, `int`, `double`, `bool`. Output goes to `lib/core/forms/<name>/`, or `lib/features/<feature>/presentation/forms/<name>/` with `on <feature>`:
+
+- `<name>_form_controller.dart`: a `<Name>FormKey` enum, a `FormGroup` keyed by `<Name>FormKey.<field>.name`, `submit()`, and disposal
+- `<name>_form.dart`: `ReactiveForm` with one field per entry and a submit button
+
+Adds `reactive_forms` with `flutter pub add` when it is missing from `pubspec.yaml`.
+
 ### Flavors
 
 ```bash
@@ -468,7 +483,7 @@ fship ship qa
 |---|---|
 | `fship ship <flavor>` | Full release: version bump → changelog → tag → build → distribute |
 | `fship pub` | Package publish: version bump → changelog → commit → tag (no build/distribute) |
-| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view` (view, controller, binding), `controller`, `binding`, `usecase`, `repository`, `model`, `widget` (own `<Name>Controller`, `widget <name> [on <feature>]`). `--force` overwrites, `--no-route` skips route registration. Other forms like `page:home` go to GetX CLI |
+| `fship create <kind> <name>` | Clean architecture scaffold in `lib/features/<name>/` (data, domain, presentation). Kinds: `feature` (all), `view` (view, controller, binding), `controller`, `binding`, `usecase`, `repository`, `model`, `widget` (own `<Name>Controller`, `widget <name> [on <feature>]`), `form` (`form <name> <field[:type]>... [on <feature>]`). `--force` overwrites, `--no-route` skips route registration. Other forms like `page:home` go to GetX CLI |
 | `fship generate <what>` | GetX CLI generators, e.g. `fship generate locales assets/locales` |
 | `fship sort` | Sort imports and format Dart files (GetX CLI) |
 | `fship api` | Scaffold an API endpoint: model, provider, client, interface, cancel token (interactive) |

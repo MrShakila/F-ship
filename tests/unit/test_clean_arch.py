@@ -160,3 +160,35 @@ def test_register_route_uses_routes_and_paths_constants(tmp_path):
     assert "name: _Paths.PRICE_LIST," in (routes / "app_pages.dart").read_text()
     assert register_route("price_list", root) == "exists"
     assert consts.count("static const PRICE_LIST") == 2
+
+
+def test_form_enum_keys_and_controls(tmp_path):
+    from fship.operations.forms import create_form
+
+    root = _project(tmp_path)
+    written = create_form("login", ["email:email", "first_name", "remember:bool"], root=root, add_dependency=False)
+    folder = root / "lib/core/forms/login"
+    assert written == [folder / "login_form.dart", folder / "login_form_controller.dart"]
+    ctrl = written[1].read_text()
+    assert "enum LoginFormKey {\n  email,\n  firstName,\n  remember,\n}" in ctrl
+    assert "LoginFormKey.email.name: FormControl<String>(validators: [Validators.required, Validators.email])" in ctrl
+    assert "LoginFormKey.remember.name: FormControl<bool>(value: false)" in ctrl
+    view = written[0].read_text()
+    assert "formControlName: LoginFormKey.firstName.name" in view
+    assert "ReactiveCheckboxListTile" in view
+    assert "GetBuilder<LoginFormController>" in view
+
+    scoped = create_form("login", ["email"], "auth", root=root, add_dependency=False)
+    assert scoped[0] == root / "lib/features/auth/presentation/forms/login/login_form.dart"
+
+
+def test_form_rejects_bad_fields(tmp_path):
+    from fship.operations.forms import create_form
+
+    root = _project(tmp_path)
+    with pytest.raises(ValidationError):
+        create_form("login", ["email:nope"], root=root, add_dependency=False)
+    with pytest.raises(ValidationError):
+        create_form("login", [], root=root, add_dependency=False)
+    with pytest.raises(ValidationError):
+        create_form("login", ["a", "a"], root=root, add_dependency=False)

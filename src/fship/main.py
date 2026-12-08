@@ -131,6 +131,7 @@ def create(ctx: typer.Context):
     Kinds: feature (all layers), view, controller, binding, usecase, repository, model.
     Output goes to lib/features/<name>/{data,domain,presentation}.
     Widgets: fship create widget <name> (lib/core/widgets) or fship create widget <name> on <feature>.
+    Forms: fship create form <name> <field[:type]>... [on <feature>] (reactive_forms, types: string email password int double bool).
     Anything else (e.g. page:home, screen:home) is passed to GetX CLI.
     """
     from fship.operations.clean_arch import (
@@ -157,6 +158,20 @@ def create(ctx: typer.Context):
         else:
             console.print("[red]Usage: fship create widget <name> \\[on <feature>] \\[--force][/red]")
             raise typer.Exit(1)
+        return
+
+    if args and args[0] == "form":
+        from fship.operations.forms import TYPES, create_form
+
+        rest = args[1:]
+        feature = None
+        if len(rest) >= 3 and rest[-2] == "on":
+            feature, rest = rest[-1], rest[:-2]
+        if not rest:
+            console.print("[red]Usage: fship create form <name> <field[:type]>... \\[on <feature>] \\[--force][/red]")
+            console.print(f"[dim]Types: {', '.join(TYPES)} (default string). Example: fship create form login email:email password:password[/dim]")
+            raise typer.Exit(1)
+        _guard(create_form, rest[0], rest[1:], feature, force)
         return
 
     if len(args) != 2 or args[0] not in KINDS:
@@ -814,7 +829,7 @@ def help():
     console.print("  [cyan]check[/cyan]           Validate Flutter, Firebase, credentials before release")
     console.print("  [cyan]init[/cyan]            In a Flutter project: flavors and Firebase setup. Elsewhere: create a new project")
     console.print("  [cyan]flavor[/cyan]          Add flavors: lib/main_<flavor>.dart, Android productFlavors, fship.json")
-    console.print("  [cyan]create[/cyan]          Clean architecture scaffold: create <feature|view|controller|binding|usecase|repository|model|widget> <name>")
+    console.print("  [cyan]create[/cyan]          Clean architecture scaffold: create <feature|view|controller|binding|usecase|repository|model|widget|form> <name>")
     console.print("  [cyan]generate[/cyan]        GetX CLI generators (locales, model)")
     console.print("  [cyan]sort[/cyan]            Sort imports and format Dart files (GetX CLI)")
     console.print("  [cyan]api[/cyan]             Scaffold an API endpoint (model, provider, client)")
