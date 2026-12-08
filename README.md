@@ -503,6 +503,7 @@ fship ship qa
 | `fship validate` | Check tools (flutter, firebase, git), config schema, and env vars |
 | `fship help` | Full help with all commands, options, and examples |
 | `fship version` | Show installed fship version |
+| `fship upgrade` | Upgrade fship with the tool that installed it (`pipx upgrade fship`, or `pip install --upgrade fship`) |
 
 ### Release Options
 

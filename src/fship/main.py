@@ -851,6 +851,7 @@ def help():
     console.print("  [cyan]pull[/cyan]            Pull api_log.txt from a device or simulator")
     console.print("  [cyan]validate[/cyan]        Check tools, config, and environment")
     console.print("  [cyan]version[/cyan]         Show fship version")
+    console.print("  [cyan]upgrade[/cyan]         Upgrade fship to the latest version")
     console.print("  [cyan]help[/cyan]            Show this help message\n")
 
     console.print("[bold]RELEASE OPTIONS[/bold]")
@@ -947,6 +948,14 @@ def version():
     from fship import __version__
 
     console.print(f"fship {__version__}")
+
+
+@app.command()
+def upgrade():
+    """Upgrade fship to the latest version (uses pipx or pip, whichever installed it)."""
+    from fship.operations.upgrade import upgrade_fship
+
+    _guard(upgrade_fship)
 
 
 # Short, memorable names. The original names keep working but are hidden from --help.

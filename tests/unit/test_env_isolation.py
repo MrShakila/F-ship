@@ -22,3 +22,15 @@ def test_missing_key_not_inherited_from_other_flavor(tmp_path, monkeypatch):
     for k in list(config._LOADED_KEYS):
         os.environ.pop(k, None)
     config._LOADED_KEYS.clear()
+
+
+def test_upgrade_command_picks_installer(monkeypatch):
+    import sys
+    from fship.operations import upgrade
+
+    monkeypatch.setattr(sys, "prefix", "/Users/x/.local/pipx/venvs/fship")
+    monkeypatch.setattr(upgrade.shutil, "which", lambda _: "/usr/bin/pipx")
+    assert upgrade.upgrade_command() == ["pipx", "upgrade", "fship"]
+
+    monkeypatch.setattr(sys, "prefix", "/usr/lib/python3")
+    assert upgrade.upgrade_command()[1:4] == ["-m", "pip", "install"]
