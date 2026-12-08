@@ -5,15 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-08
+
+### Added
+
+- `fship create feature|view|binding` registers the GetPage route automatically (`--no-route` to skip), using the `Routes` / `_Paths` constants when the project has them
+- `fship create view <name>` also writes its own controller and binding
+- `fship create widget <name> [on <feature>]`: widget with its own GetX controller
+- `fship create form <name> <field[:type]>... [on <feature>]`: `reactive_forms` form with enum keys and a GetX controller
+
+### Changed
+
+- Clean architecture scaffolding command is `fship create` (was `make`)
+
+### Fixed
+
+- Route registration no longer crashes when a directory is named `*.dart`
+
 ## [0.10.0] - 2026-12-07
 
 ### Added
 
 - `fship init` outside a Flutter project creates a new project (GetX, clean architecture `home` feature, flavors) and offers optional extra setup
 - `fship create <kind> <name>`: clean architecture scaffolding in `lib/features/<name>`
-- `fship create feature|view|binding` registers the GetPage route automatically (`--no-route` to skip), using the `Routes` / `_Paths` constants when the project has them
-- `fship create view <name>` also writes its own controller and binding
-- `fship create widget <name> [on <feature>]`: widget with its own GetX controller
 - `fship flavor`: entrypoints, Android `productFlavors` and `.config/fship.json`
 - Project helper commands ported to Python: `env`, `sync`, `keys`, `api`, `rename`, `title`, `splash`, `pull`, `fix`
 - GetX CLI passthrough: `generate`, `sort`, `create page:x`, installed on first use
