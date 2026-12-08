@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-08
+
+### Fixed
+
+- Flavor env files no longer leak into each other: a key missing from `.env.<flavor>` is reported instead of reusing another flavor's Firebase app ID, and the interactive flavor prompt no longer loads every `.env.*` file
+
+### Changed
+
+- `fship check` shows the Firebase project number and app id suffix instead of just "set"
+
 ## [0.11.0] - 2026-12-08
 
 ### Added
