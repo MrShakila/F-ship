@@ -46,6 +46,10 @@ DEFAULT_CFG = {
 }
 
 
+# Keys fship itself put into os.environ, so a later flavor never inherits them.
+_LOADED_KEYS: set[str] = set()
+
+
 def load_env_file(flavor: str = None) -> None:
     """Load environment variables from flavor-specific .env file.
 
@@ -76,6 +80,13 @@ def load_env_file(flavor: str = None) -> None:
         # Load all existing env files (for validate command)
         env_files_to_load = [f for f in all_env_files if f.exists()]
 
+    if flavor:
+        # Drop values left by an earlier load (another flavor's file), so a key
+        # missing from this flavor's file is reported instead of silently reusing it.
+        for key in _LOADED_KEYS:
+            os.environ.pop(key, None)
+        _LOADED_KEYS.clear()
+
     loaded = []
     for env_file in env_files_to_load:
         try:
@@ -86,6 +97,7 @@ def load_env_file(flavor: str = None) -> None:
                 if "=" in line:
                     key, value = line.split("=", 1)
                     os.environ[key.strip()] = value.strip().strip("'\"")
+                    _LOADED_KEYS.add(key.strip())
             loaded.append(env_file.name)
         except Exception as e:
             console.print(f"[yellow]Warning: Failed to load {env_file}: {e}[/yellow]")
@@ -136,13 +148,14 @@ class Config:
     flavors: dict[str, FlavorConfig]
 
 
-def load_config(flavor: str = None) -> Config:
+def load_config(flavor: str = None, load_env: bool = True) -> Config:
     """Load config from .config/fship.json or create with defaults.
 
     Args:
         flavor: Flavor name to load corresponding .env.{flavor} file. Falls back to .env.dev.
     """
-    load_env_file(flavor)
+    if load_env:
+        load_env_file(flavor)
     CONFIG_DIR.mkdir(exist_ok=True)
 
     if not CONFIG_FILE.exists():

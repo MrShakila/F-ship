@@ -67,7 +67,7 @@ def release(
     try:
         if not flavor:
             from rich.prompt import Prompt
-            names = list(load_config().flavors.keys())
+            names = list(load_config(load_env=False).flavors.keys())
             for i, name in enumerate(names, 1):
                 console.print(f"  [green]{i})[/green] {name}")
             pick = Prompt.ask("Flavor (number or name)", default="1")
@@ -224,6 +224,14 @@ def _package_name(root: Path) -> str:
     from fship.operations.clean_arch import read_package_name
 
     return read_package_name(root)
+
+
+def _app_id_summary(app_id: str) -> str:
+    """Firebase app ids look like 1:<project number>:<platform>:<hash>; show what identifies the project."""
+    parts = app_id.split(":")
+    if len(parts) == 4:
+        return f"project {parts[1]}, {parts[2]}, ...{parts[3][-6:]}"
+    return "set (unrecognised format)"
 
 
 def _guard(fn, *args, **kwargs):
@@ -455,12 +463,12 @@ def pre_check(
     android_id = os.getenv(flavor_config.firebase_app_id_env_android)
     ios_id = os.getenv(flavor_config.firebase_app_id_env_ios)
     if android_id:
-        console.print(f"[green]✓[/green] APPIDANDROID: set")
+        console.print(f"[green]✓[/green] APPIDANDROID: {_app_id_summary(android_id)}")
     else:
         console.print(f"[red]✗ APPIDANDROID not set in .env.{flavor}[/red]")
         all_ok = False
     if ios_id:
-        console.print(f"[green]✓[/green] APPIDIOS: set")
+        console.print(f"[green]✓[/green] APPIDIOS: {_app_id_summary(ios_id)}")
     else:
         console.print(f"[yellow]⚠[/yellow] APPIDIOS not set (iOS distribution will be skipped)")
 
