@@ -233,4 +233,11 @@ def find_built_ipa(flavor: str) -> Path | None:
         if path.exists():
             return path
 
+    # Flutter names the IPA after the app's display name, so fall back to newest .ipa
+    ipa_dir = Path("build/ios/ipa")
+    if ipa_dir.is_dir():
+        candidates = sorted(ipa_dir.glob("*.ipa"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if candidates:
+            return candidates[0]
+
     return None
