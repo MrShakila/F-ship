@@ -52,10 +52,11 @@ def _rollback_release(original_version: str, new_version: str, flavor: str) -> N
     console.print("[yellow]Rollback complete. Fix the issue and retry.[/yellow]")
 
 
-def _build_parallel(flavor: str, flavor_config: FlavorConfig) -> tuple[bool, bool]:
-    """Build APK and IPA in parallel using threads. Returns (apk_success, ipa_success)."""
+def _build_parallel(flavor: str, flavor_config: FlavorConfig) -> tuple[bool, bool, str]:
+    """Build APK and IPA in parallel using threads. Returns (apk_success, ipa_success, ipa_path)."""
     apk_result = [False]
     ipa_result = [False]
+    ipa_path_result = [""]
     apk_path_result = [None]
 
     def build_apk_thread():
@@ -76,6 +77,7 @@ def _build_parallel(flavor: str, flavor_config: FlavorConfig) -> tuple[bool, boo
             export_method = None if flavor == "prod" else "ad-hoc"
             success, ipa_path = build_ipa(flavor, flavor_config.entrypoint, export_method)
             ipa_result[0] = success
+            ipa_path_result[0] = ipa_path
             if success:
                 console.print(f"[green]✓[/green] IPA ready: {ipa_path or 'built'}")
             else:
@@ -91,7 +93,7 @@ def _build_parallel(flavor: str, flavor_config: FlavorConfig) -> tuple[bool, boo
     t_apk.join()
     t_ipa.join()
 
-    return apk_result[0], ipa_result[0]
+    return apk_result[0], ipa_result[0], ipa_path_result[0]
 
 
 def run_release(
@@ -127,15 +129,16 @@ def run_release(
                 return False
 
         # shared state: build step writes ipa_built, distribute step reads it
-        build_state = {"ipa_built": False}
+        build_state = {"ipa_built": False, "ipa_path": ""}
 
         def build_step():
             has_ios = bool(flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios)
 
             if parallel_builds and has_ios:
                 console.print("[dim]Building APK + IPA in parallel...[/dim]")
-                apk_ok, ipa_ok = _build_parallel(flavor, flavor_config)
+                apk_ok, ipa_ok, ipa_path = _build_parallel(flavor, flavor_config)
                 build_state["ipa_built"] = ipa_ok
+                build_state["ipa_path"] = ipa_path
                 return apk_ok
             else:
                 # Build APK
@@ -151,6 +154,7 @@ def run_release(
                     export_method = None if flavor == "prod" else "ad-hoc"
                     ipa_ok, ipa_path = build_ipa(flavor, flavor_config.entrypoint, export_method)
                     build_state["ipa_built"] = ipa_ok
+                    build_state["ipa_path"] = ipa_path
                     if ipa_ok:
                         console.print(f"[green]✓[/green] IPA ready: {ipa_path or 'built'}")
                     else:
@@ -166,7 +170,7 @@ def run_release(
                 console.print("\n[bold blue]→[/bold blue] Distribute IPA to Firebase")
                 try:
                     ios_ok = distribute_to_firebase(
-                        flavor_config.ipa_path,
+                        build_state["ipa_path"] or flavor_config.ipa_path,
                         flavor_config.firebase_app_id_env_ios,
                         flavor_config.groups,
                         artifact_label="IPA",
