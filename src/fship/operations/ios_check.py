@@ -44,10 +44,20 @@ def _archive_config(scheme: Path) -> str | None:
 
 
 def _build_settings(ios: Path, scheme: str, config: str | None) -> dict[str, str]:
-    cmd = ["xcodebuild", "-showBuildSettings", "-workspace", "Runner.xcworkspace", "-scheme", scheme]
+    # -project (not -workspace): skips Pods and package resolution, which can hang
+    cmd = [
+        "xcodebuild", "-showBuildSettings", "-project", "Runner.xcodeproj",
+        "-scheme", scheme, "-disableAutomaticPackageResolution", "-skipPackageUpdates",
+    ]
     if config:
         cmd += ["-configuration", config]
-    result = subprocess.run(cmd, cwd=ios, capture_output=True, text=True, timeout=120)
+    try:
+        result = subprocess.run(
+            cmd, cwd=ios, capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL
+        )
+    except subprocess.TimeoutExpired:
+        _fail("xcodebuild timed out after 30s reading build settings (open Xcode once, accept any license or prompt)")
+        return {}
     if result.returncode != 0:
         return {}
     settings = {}
@@ -104,6 +114,7 @@ def check_ios(flavor: str, flavor_config, project: Path | None = None) -> bool:
     _ok(f"Scheme: {scheme_file.stem}")
 
     config = _archive_config(scheme_file)
+    console.print("[dim]Reading build settings...[/dim]")
     settings = _build_settings(ios, scheme_file.stem, config)
     if not settings:
         _fail(f"xcodebuild could not read build settings (scheme {scheme_file.stem}, configuration {config})")
@@ -124,9 +135,14 @@ def check_ios(flavor: str, flavor_config, project: Path | None = None) -> bool:
         _fail("DEVELOPMENT_TEAM not set for this configuration")
         ok = False
 
-    ids = subprocess.run(
-        ["security", "find-identity", "-v", "-p", "codesigning"], capture_output=True, text=True
-    ).stdout
+    try:
+        ids = subprocess.run(
+            ["security", "find-identity", "-v", "-p", "codesigning"],
+            capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL,
+        ).stdout
+    except subprocess.TimeoutExpired:
+        _fail("Keychain lookup timed out (unlock the keychain)")
+        return False
     if "0 valid identities" in ids or "valid identities found" not in ids:
         _fail("No valid code signing identity in the keychain")
         ok = False
