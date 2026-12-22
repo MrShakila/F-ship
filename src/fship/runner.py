@@ -110,6 +110,7 @@ def run_release(
     known_flavors: set = None,
     assume_yes: bool = True,
     platform: str = "both",
+    dry_run: bool = False,
 ) -> bool:
     """Orchestrate full release flow. platform: android, ios or both."""
 
@@ -118,6 +119,28 @@ def run_release(
     try:
         current_version = read_version()
         new_version = resolve_version(current_version, version, bump, flavor, known_flavors)
+
+        if dry_run:
+            console.print(f"\n[bold yellow]DRY RUN[/bold yellow] (no files, commits, builds or uploads)")
+            console.print(f"  flavor:   {flavor}")
+            console.print(f"  version:  [cyan]{current_version}[/cyan] -> [green]{new_version}[/green]")
+            console.print(f"  platform: {platform}")
+            console.print(f"  push:     {'no' if no_push else 'yes'}")
+            ids = {"version": "Update pubspec.yaml", "changelog": "Generate CHANGELOG.md",
+                   "notes": "Generate release notes", "tag": "Commit & tag",
+                   "build": "Build", "distribute": "Distribute to Firebase"}
+            order = list(ids)
+            start = order.index(resume_from) if resume_from in order else 0
+            for sid in order[start:]:
+                if (sid == "build" and skip_build) or (sid == "distribute" and skip_distribute):
+                    continue
+                label = ids[sid]
+                if sid in ("build", "distribute"):
+                    label += f" ({platform})"
+                console.print(f"  [dim]would run:[/dim] {label}")
+            if platform in ("ios", "both") and not (flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios):
+                console.print("[yellow]  note: iOS not configured for this flavor (ipa_path / APPIDIOS)[/yellow]")
+            return True
 
         if not assume_yes and not resume_from:
             console.print(

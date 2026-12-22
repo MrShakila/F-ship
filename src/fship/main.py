@@ -54,6 +54,9 @@ def release(
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Skip the confirmation prompt"
     ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Show version and steps only; change nothing"
+    ),
     platform: str = typer.Option(
         None,
         "--platform",
@@ -95,7 +98,7 @@ def release(
         console.print("[red]Error: --platform must be android, ios or both[/red]")
         raise typer.Exit(1)
     if not platform:
-        if sys.stdin.isatty() and not skip_build:
+        if sys.stdin.isatty() and not skip_build and not dry_run:
             from rich.prompt import Prompt
             platform = Prompt.ask(
                 "Platform", choices=["android", "ios", "both"], default="both"
@@ -119,6 +122,7 @@ def release(
         known_flavors=set(config.flavors.keys()),
         assume_yes=yes or not sys.stdin.isatty(),
         platform=platform,
+        dry_run=dry_run,
     )
 
     raise typer.Exit(0 if success else 1)
@@ -452,6 +456,9 @@ def status(
 @app.command("pre-check")
 def pre_check(
     flavor: str = typer.Argument(..., help="Flavor to validate"),
+    ios_flag: bool = typer.Option(
+        False, "--ios", help="Also check iOS: scheme, signing, bundle id, GoogleService-Info.plist"
+    ),
 ):
     """Run pre-release checks: Flutter, Firebase credentials, config."""
     console.rule(f"[bold cyan]Pre-release checks for {flavor}[/bold cyan]")
@@ -491,6 +498,11 @@ def pre_check(
         console.print(f"[green]✓[/green] APPIDIOS: {_app_id_summary(ios_id)}")
     else:
         console.print(f"[yellow]⚠[/yellow] APPIDIOS not set (iOS distribution will be skipped)")
+
+    if ios_flag:
+        from fship.operations.ios_check import check_ios
+        if not check_ios(flavor, flavor_config):
+            all_ok = False
 
     from pathlib import Path as _Path
     apk = _Path(flavor_config.apk_path)
