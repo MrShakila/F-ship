@@ -54,6 +54,12 @@ def release(
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Skip the confirmation prompt"
     ),
+    platform: str = typer.Option(
+        None,
+        "--platform",
+        "-p",
+        help="android, ios or both. Prompted when interactive if omitted.",
+    ),
 ):
     """Release a flavor to Firebase App Distribution.
 
@@ -85,6 +91,19 @@ def release(
         console.print(f"[red]Error: {e}[/red]")
         raise typer.Exit(1)
 
+    if platform and platform.lower() not in ("android", "ios", "both"):
+        console.print("[red]Error: --platform must be android, ios or both[/red]")
+        raise typer.Exit(1)
+    if not platform:
+        if sys.stdin.isatty() and not skip_build:
+            from rich.prompt import Prompt
+            platform = Prompt.ask(
+                "Platform", choices=["android", "ios", "both"], default="both"
+            )
+        else:
+            platform = "both"
+    platform = platform.lower()
+
     parallel = os.getenv("FSHIP_PARALLEL_BUILDS", "").lower() in ("1", "true")
 
     success = run_release(
@@ -99,6 +118,7 @@ def release(
         parallel_builds=parallel,
         known_flavors=set(config.flavors.keys()),
         assume_yes=yes or not sys.stdin.isatty(),
+        platform=platform,
     )
 
     raise typer.Exit(0 if success else 1)

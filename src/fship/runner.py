@@ -109,8 +109,9 @@ def run_release(
     parallel_builds: bool = False,
     known_flavors: set = None,
     assume_yes: bool = True,
+    platform: str = "both",
 ) -> bool:
-    """Orchestrate full release flow."""
+    """Orchestrate full release flow. platform: android, ios or both."""
 
     console.rule(f"[bold cyan]fship release {flavor}[/bold cyan]")
 
@@ -121,7 +122,7 @@ def run_release(
         if not assume_yes and not resume_from:
             console.print(
                 f"\n[bold]Plan:[/bold] {flavor}  [cyan]{current_version}[/cyan] → [green]{new_version}[/green]"
-                f"  build={'no' if skip_build else 'yes'}  distribute={'no' if skip_distribute else 'yes'}"
+                f"  platform={platform}  build={'no' if skip_build else 'yes'}  distribute={'no' if skip_distribute else 'yes'}"
                 f"  push={'no' if no_push else 'yes'}"
             )
             if not Confirm.ask("Proceed?", default=True):
@@ -131,8 +132,24 @@ def run_release(
         # shared state: build step writes ipa_built, distribute step reads it
         build_state = {"ipa_built": False, "ipa_path": ""}
 
+        do_android = platform in ("android", "both")
+        do_ios = platform in ("ios", "both")
+
         def build_step():
-            has_ios = bool(flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios)
+            has_ios = do_ios and bool(flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios)
+
+            if platform == "ios":
+                if not has_ios:
+                    console.print("[red]✗ iOS not configured for this flavor (ipa_path / APPIDIOS)[/red]")
+                    return False
+                from fship.operations.builder import build_ipa
+                export_method = None if flavor == "prod" else "ad-hoc"
+                ipa_ok, ipa_path = build_ipa(flavor, flavor_config.entrypoint, export_method)
+                build_state["ipa_built"] = ipa_ok
+                build_state["ipa_path"] = ipa_path
+                if ipa_ok:
+                    console.print(f"[green]✓[/green] IPA ready: {ipa_path or 'built'}")
+                return ipa_ok
 
             if parallel_builds and has_ios:
                 console.print("[dim]Building APK + IPA in parallel...[/dim]")
@@ -164,9 +181,19 @@ def run_release(
 
         def distribute_both_step():
             # Always distribute APK — success here blocks rollback
+            if platform == "ios":
+                if not build_state["ipa_built"] and not flavor_config.ipa_path:
+                    return False
+                ok = distribute_to_firebase(
+                    build_state["ipa_path"] or flavor_config.ipa_path,
+                    flavor_config.firebase_app_id_env_ios,
+                    flavor_config.groups,
+                    artifact_label="IPA",
+                )
+                return ok
             apk_ok = distribute_step(flavor_config)
             # Distribute IPA only if it was built; failures are warnings, not rollback triggers
-            if build_state["ipa_built"] and flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios:
+            if do_ios and build_state["ipa_built"] and flavor_config.ipa_path and flavor_config.firebase_app_id_env_ios:
                 console.print("\n[bold blue]→[/bold blue] Distribute IPA to Firebase")
                 try:
                     ios_ok = distribute_to_firebase(
